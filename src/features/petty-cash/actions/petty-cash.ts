@@ -83,7 +83,7 @@ export async function getPettyCashTransactionsAction(
 ): Promise<ActionResult<PettyCashTransaction[]>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["petty_cash"]);
+    requirePermission(user, ["petty_cash", "ap_officer_view"]);
     if (status !== undefined && status !== "pending" && status !== "delivered") throw new Error("Invalid status.");
     const db = getDb();
     const rows = await db
@@ -110,7 +110,7 @@ export async function getPettyCashTransactionsAction(
 export async function getPettyCashCountsAction(): Promise<ActionResult<{ pending: number; delivered: number }>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["petty_cash"]);
+    requirePermission(user, ["petty_cash", "ap_officer_view"]);
     const [row] = await getDb()
       .select({
         pending: sql<number>`count(*) filter (where ${pettyCashTransactions.delivered_at} is null)`.mapWith(Number),
@@ -324,7 +324,7 @@ export async function setPettyCashRrNumberAction(id: number, value: unknown): Pr
 export async function getPettyCashCustodianNamesAction(): Promise<ActionResult<string[]>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["petty_cash"]);
+    requirePermission(user, ["petty_cash", "ap_officer_view"]);
     const rows = await getDb()
       .select({ name: users.name })
       .from(users)

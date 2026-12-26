@@ -55,7 +55,7 @@ export const DashboardCountsProvider: React.FC<{ children: React.ReactNode }> = 
   const myPendingRequestsCount = useMyPendingRequestsCount(hasPermission("create_request"), startDate, endDate);
   const summary = useDashboardSummary(hasPermission("deleted_items"));
   const adjustmentLog = useAdjustmentLog(hasPermission("adjustment_history"));
-  const cashPurchase = useCashPurchaseCounts(hasPermission("petty_cash"));
+  const cashPurchase = useCashPurchaseCounts(hasPermission("petty_cash") || hasPermission("ap_officer_view"));
 
   const value = useMemo<DashboardCounts>(
     () => ({ myRequestsProcessingCount, myPendingRequestsCount, summary, adjustmentLog, cashPurchase }),

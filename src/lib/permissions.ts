@@ -18,6 +18,11 @@ import { ForbiddenError } from "@/lib/errors";
  */
 export type { AuthorizedUser };
 
+/** Accounting Supervisor/Manager with read-only access to the AP Officer module (see lib/ap-officer-access.ts). */
+export function isApViewer(user: User): boolean {
+  return user.permissions.includes("ap_officer_view");
+}
+
 export function hasAnyPermission(user: User, keys: readonly string[]): boolean {
   return keys.some((key) => user.permissions.includes(key));
 }

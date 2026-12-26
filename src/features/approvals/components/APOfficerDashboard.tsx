@@ -32,7 +32,9 @@ const APOfficerDashboard: React.FC = () => {
   // Operations Manager can see this page (cross-cutting approval
   // visibility) but AP's approval/close stays AP Officer's alone — same
   // read-only treatment as CustodianDashboard's Director gate.
-  const isReadOnlyRole = user?.role?.toLowerCase().trim() === "operations_manager";
+  // Accounting Supervisors/Managers (ap_officer_view) only monitor this page.
+  const isReadOnlyRole =
+    user?.role?.toLowerCase().trim() === "operations_manager" || !(user?.permissions.includes("ap_officer_dashboard") ?? false);
   const {
     reimbursementRequests,
     loadingReimbursementRequests,
@@ -40,7 +42,7 @@ const APOfficerDashboard: React.FC = () => {
     toggleReimbursementRow,
     reviewReimbursementAsAPOfficer,
     closeReimbursementRequest,
-  } = useReimbursementRequests();
+  } = useReimbursementRequests({ apView: true });
 
   const [declineTarget, setDeclineTarget] = useState<number | null>(null);
 
@@ -100,7 +102,10 @@ const APOfficerDashboard: React.FC = () => {
     <Layout>
       <div className="page-header">
         <h1 className="page-title">Reimbursement Requests</h1>
-        <p className="page-subtitle">Purchaser-Approved Reimbursement Requests</p>
+        <p className="page-subtitle">
+          Purchaser-Approved Reimbursement Requests
+          {!(user?.permissions.includes("ap_officer_dashboard") ?? false) && " — AP Officer module (view only)"}
+        </p>
       </div>
 
       <ListToolbar

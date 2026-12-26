@@ -161,10 +161,27 @@ export async function getReimbursementRequestsAction(): Promise<ReimbursementReq
   ) {
     throw new Error("Permission denied.");
   }
+  return listReimbursementRequests(user, false);
+}
 
+/**
+ * The AP Officer module's reimbursement list: every department, for the AP
+ * Officer and for Accounting Supervisors/Managers who only view it. Kept as
+ * its own action so the department-scoped lists elsewhere stay scoped.
+ */
+export async function getApReimbursementRequestsAction(): Promise<ReimbursementRequest[]> {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Authentication required.");
+  if (!canViewRequests(user.permissions, ["ap_officer_dashboard", "ap_officer_view"])) {
+    throw new Error("Permission denied.");
+  }
+  return listReimbursementRequests(user, true);
+}
+
+async function listReimbursementRequests(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>, allDepartments: boolean): Promise<ReimbursementRequest[]> {
   const db = getDb();
   // Every request from the user's own department; global roles see all.
-  const scope = isGlobalRequestUser(user.role) ? undefined : eq(sql`upper(trim(${reimbursementRequests.department}))`, user.department.trim().toUpperCase());
+  const scope = allDepartments || isGlobalRequestUser(user.role) ? undefined : eq(sql`upper(trim(${reimbursementRequests.department}))`, user.department.trim().toUpperCase());
 
   const { attachment_data: _attachmentData, ...headerColumns } =
     getTableColumns(reimbursementRequests);

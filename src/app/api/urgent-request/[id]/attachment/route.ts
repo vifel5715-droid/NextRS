@@ -16,6 +16,7 @@ const VIEW_PERMISSIONS = [
   "purchaser_dashboard",
   "submitted_payment_requests",
   "ap_officer_dashboard",
+  "ap_officer_view",
 ];
 
 async function handle(request: Request, params: Promise<{ id: string }>, headOnly: boolean): Promise<Response> {
@@ -42,6 +43,7 @@ async function handle(request: Request, params: Promise<{ id: string }>, headOnl
   // Department-scoped roles only open their own department's attachments.
   if (
     !isUnscopedRole(user.role.trim().toLowerCase()) &&
+    !user.permissions.includes("ap_officer_view") &&
     row.department.trim().toUpperCase() !== user.department.trim().toUpperCase()
   ) {
     return attachmentError("You do not have access to this request's attachment.", 403);

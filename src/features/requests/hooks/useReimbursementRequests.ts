@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { reimbursementRequestAPI } from "@/lib/api";
-import { getReimbursementRequestsAction } from "@/features/requests/actions/special-requests";
+import { getApReimbursementRequestsAction, getReimbursementRequestsAction } from "@/features/requests/actions/special-requests";
 import { reviewSupervisorRequestAction as reviewSupervisorRequestResult } from "@/features/approvals/actions/supervisor-review";
 import { createLogger } from "@/lib/client-logger";
 import { useRequestsChanged } from "@/hooks/useRequestsChanged";
@@ -22,7 +22,8 @@ const emptyReimbursementItem: ReimbursementRequestItem = { item_description: "",
  * SupervisorDashboard.tsx, PurchaserDashboard.tsx, and APOfficerDashboard.tsx
  * (each one review stage) all pull in independently.
  */
-export function useReimbursementRequests() {
+/** apView: the AP Officer module's all-department list (AP Officer and Accounting Supervisor/Manager viewers). */
+export function useReimbursementRequests({ apView = false }: { apView?: boolean } = {}) {
   const { user } = useAuth();
 
   // ---- Create form (requester side) ----
@@ -68,13 +69,13 @@ export function useReimbursementRequests() {
 
   const loadReimbursementRequests = useCallback(async () => {
     try {
-      setReimbursementRequests(await getReimbursementRequestsAction());
+      setReimbursementRequests(await (apView ? getApReimbursementRequestsAction() : getReimbursementRequestsAction()));
     } catch (error) {
       log.error("Failed to load reimbursement requests:", error);
     } finally {
       setLoadingReimbursementRequests(false);
     }
-  }, []);
+  }, [apView]);
 
   const submitReimbursementRequest = useCallback(async (): Promise<boolean> => {
     if (!reimbursementFormData.department) {

@@ -88,6 +88,17 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose, isDesktop = false }) => {
     awaitingCustodianApprovalCount,
   });
 
+  // Accounting Supervisors/Managers: one "AP Officer" tab that opens the AP
+  // Officer module's pages (read-only; see lib/ap-officer-access.ts).
+  const canViewApOfficer = hasPermission("ap_officer_view");
+  const apOfficerLinks = [
+    { path: "/approvals/ap-officer", icon: "🧾", label: "Reimbursement Dashboard" },
+    { path: "/purchase-requests/payment-requests", icon: "📨", label: "Approval Payment Request" },
+    { path: "/petty-cash", icon: "💰", label: "Pending Cash Purchase", count: cashPurchase.pending },
+    { path: "/petty-cash/delivered", icon: "✅", label: "Delivered Cash Purchase" },
+  ];
+  const apOfficerActive = apOfficerLinks.some((link) => link.path === location.pathname);
+
   const handleItemClick = (path: string) => {
     log.info("Navigating to:", path);
     navigate(path);
@@ -194,6 +205,37 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose, isDesktop = false }) => {
                 <span style={{ flex: 1 }}>Purchaser Dashboard</span>
               </button>
             </li>
+          )}
+          {canViewApOfficer && (
+            <>
+              <li className="sidebar-item">
+                <button
+                  className={`sidebar-link ${apOfficerActive ? "active" : ""}`}
+                  // Opens the module at its first page; the submenu stays open while any of its pages is showing.
+                  onClick={() => {
+                    if (!apOfficerActive) handleItemClick(apOfficerLinks[0].path);
+                  }}
+                  aria-expanded={apOfficerActive}
+                >
+                  <span className="sidebar-icon">🏦</span>
+                  <span style={{ flex: 1 }}>AP Officer</span>
+                  <span aria-hidden="true">{apOfficerActive ? "▾" : "▸"}</span>
+                </button>
+              </li>
+              {apOfficerActive &&
+                apOfficerLinks.map((link) => (
+                  <li className="sidebar-item" key={link.path} style={{ paddingLeft: "14px" }}>
+                    <button
+                      className={`sidebar-link ${location.pathname === link.path ? "active" : ""}`}
+                      onClick={() => handleItemClick(link.path)}
+                    >
+                      <span className="sidebar-icon">{link.icon}</span>
+                      <span style={{ flex: 1 }}>{link.label}</span>
+                      {link.count !== undefined && <CountBadge count={link.count} color="#d97706" />}
+                    </button>
+                  </li>
+                ))}
+            </>
           )}
           {hasPermission("ap_officer_dashboard") && (
             <li className="sidebar-item">

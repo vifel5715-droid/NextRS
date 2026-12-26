@@ -180,7 +180,11 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
       <div className="page-header">
         <h1 className="page-title">Approval Payment Request</h1>
         <p className="page-subtitle">
-          Manager-approved payment requests — mark each one Pending, Received or Cancelled (a reason is required to cancel).
+          {canEdit
+            ? "Manager-approved payment requests — mark each one Pending, Received or Cancelled (a reason is required to cancel)."
+            : hasPermission("ap_officer_view")
+            ? "AP Officer module (view only) — Manager-approved payment requests and their Pending, Received or Cancelled status."
+            : "Manager-approved payment requests and their Pending, Received or Cancelled status."}
         </p>
       </div>
 
@@ -331,7 +335,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                             requestSerial={row.serial}
                             saving={saving}
                             canEditReceivedBy={canEdit}
-                            detailsReadOnly={isApOfficer}
+                            detailsReadOnly={isApOfficer || !canEdit}
                             onClose={closeForm}
                             onSave={saveForm}
                           />

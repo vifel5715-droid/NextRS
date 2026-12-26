@@ -391,7 +391,7 @@ export async function setUrgentItemCatalogLinkAction(
   });
 }
 
-const FORM_VIEW_PERMISSIONS = ["create_request", "urgent_items", "supervisor_dashboard", "purchaser_dashboard", "submitted_payment_requests", "ap_officer_dashboard"];
+const FORM_VIEW_PERMISSIONS = ["create_request", "urgent_items", "supervisor_dashboard", "purchaser_dashboard", "submitted_payment_requests", "ap_officer_dashboard", "ap_officer_view"];
 const FORM_EDIT_PERMISSIONS = ["purchaser_dashboard", "ap_officer_dashboard"];
 
 export async function getUrgentPaymentRequestFormAction(requestId: number): Promise<ActionResult<PaymentRequestForm>> {
@@ -611,7 +611,7 @@ export async function getPaymentRequestRowsAction(): Promise<ActionResult<Submit
 export async function getSubmittedUrgentPaymentRequestsAction(): Promise<ActionResult<SubmittedPaymentRequest[]>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["submitted_payment_requests"]);
+    requirePermission(user, ["submitted_payment_requests", "ap_officer_view"]);
     return listSubmittedPaymentRequests("urgent", user);
   });
 }

@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { ItemPaymentRequestForm, PaymentRequestForm, SubmittedPaymentRequest } from "@/types";
 import { type AuthorizedUser } from "@/lib/auth";
-import { hasAnyPermission, isDepartmentScoped, requireDepartmentAccess } from "@/lib/permissions";
+import { hasAnyPermission, isApViewer, isDepartmentScoped, requireDepartmentAccess } from "@/lib/permissions";
 import { asRecord, moneyString, optionalString } from "@/lib/validation";
 import { getDb } from "@/lib/db";
 import {
@@ -133,7 +133,8 @@ export async function readPaymentRequestForm(
   user: AuthorizedUser
 ): Promise<PaymentRequestForm | ItemPaymentRequestForm> {
   const parent = await loadParent(source, requestId);
-  requireDepartmentAccess(user, parent.department);
+  // Accounting Supervisor/Manager (read-only AP Officer view) may open any department's form.
+  if (!isApViewer(user)) requireDepartmentAccess(user, parent.department);
   const [form, particulars] = await Promise.all([loadFormRow(source, requestId), loadParticulars(source, requestId)]);
 
   const computedTotal = particulars.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
@@ -348,7 +349,7 @@ export async function listSubmittedPaymentRequests(
           .where(eq(itemPaymentRequestForms.submitted, true))
           .orderBy(desc(itemPaymentRequestForms.submitted_at));
 
-  const visible = isDepartmentScoped(user)
+  const visible = isDepartmentScoped(user) && !isApViewer(user)
     ? rows.filter((row) => row.request_department.trim().toUpperCase() === user.department.trim().toUpperCase())
     : rows;
   if (visible.length === 0) return [];

@@ -69,6 +69,8 @@ const preload = {
 interface RouteDef {
   component: PageComponent;
   permission?: string;
+  /** Also opens the route for this permission (the read-only AP Officer view). */
+  alsoPermission?: string;
   preload?: () => Promise<unknown>;
 }
 
@@ -78,9 +80,9 @@ const routes: Record<string, RouteDef> = {
   "/requests": { component: StaffDashboard, permission: "create_request", preload: preload.staff },
   "/approvals": { component: SupervisorDashboard, permission: "supervisor_dashboard", preload: preload.supervisor },
   "/approvals/purchaser": { component: PurchaserDashboard, permission: "purchaser_dashboard", preload: preload.purchaser },
-  "/approvals/ap-officer": { component: APOfficerDashboard, permission: "ap_officer_dashboard", preload: preload.apOfficer },
-  "/petty-cash": { component: PettyCashPage, permission: "petty_cash", preload: preload.pettyCash },
-  "/petty-cash/delivered": { component: DeliveredCashPurchase, permission: "petty_cash", preload: preload.pettyCash },
+  "/approvals/ap-officer": { component: APOfficerDashboard, permission: "ap_officer_dashboard", alsoPermission: "ap_officer_view", preload: preload.apOfficer },
+  "/petty-cash": { component: PettyCashPage, permission: "petty_cash", alsoPermission: "ap_officer_view", preload: preload.pettyCash },
+  "/petty-cash/delivered": { component: DeliveredCashPurchase, permission: "petty_cash", alsoPermission: "ap_officer_view", preload: preload.pettyCash },
   "/approvals/custodian": { component: CustodianDashboard, permission: "department_requests", preload: preload.custodian },
   "/settings": { component: AdminDashboard, permission: "users_management", preload: preload.admin },
   "/approvals/all": { component: CustodianDashboard, permission: "department_requests", preload: preload.custodian },
@@ -100,11 +102,18 @@ const routes: Record<string, RouteDef> = {
   "/purchase-requests/payment-requests": {
     component: SubmittedPaymentRequestsPage,
     permission: "submitted_payment_requests",
+    alsoPermission: "ap_officer_view",
     preload: preload.submittedPaymentRequests,
   },
   "/reports/adjustments": { component: AdjustmentHistoryPage, permission: "adjustment_history", preload: preload.adjustmentHistory },
   "/dashboard": { component: MainDashboardPage, permission: "overview", preload: preload.overview },
 };
+
+/** True when the user holds the route's permission (or its read-only alternative). */
+const canOpenRoute = (route: { permission?: string; alsoPermission?: string }, permissions: readonly string[]) =>
+  !route.permission ||
+  permissions.includes(route.permission) ||
+  (route.alsoPermission !== undefined && permissions.includes(route.alsoPermission));
 
 /**
  * How many visited screens stay mounted (hidden) so returning to them is
@@ -116,6 +125,7 @@ interface KeptPage {
   key: string;
   Page: PageComponent;
   permission?: string;
+  alsoPermission?: string;
 }
 
 /**
@@ -153,7 +163,7 @@ function KeptAlivePages({ active, permissions }: { active: KeptPage; permissions
   return pages
     // A permission revoked mid-session (AuthProvider revalidates on focus)
     // drops that hidden screen rather than keeping it around.
-    .filter((p) => !p.permission || permissions.includes(p.permission))
+    .filter((p) => canOpenRoute(p, permissions))
     .map(({ key, Page }) => (
       <Activity key={key} mode={key === active.key ? "visible" : "hidden"}>
         <Suspense fallback={<LoadingScreen fullScreen={false} />}>
@@ -176,7 +186,7 @@ function useWarmRoutes(permissions: string[]) {
     const allowed = new Set(permissionKey.split(","));
     const warm = () => {
       for (const [path, route] of Object.entries(routes)) {
-        if (!route.permission || !allowed.has(route.permission)) continue;
+        if (!route.permission || !canOpenRoute(route, [...allowed])) continue;
         router.prefetch(path);
         route.preload?.().catch(() => {
           // A failed warm-up just means the chunk loads on first visit.
@@ -198,7 +208,7 @@ function AppShell({ route, routeKey, user }: { route: RouteDef; routeKey: string
     <DashboardCountsProvider>
       <ShellLayout>
         <KeptAlivePages
-          active={{ key: routeKey, Page: route.component, permission: route.permission }}
+          active={{ key: routeKey, Page: route.component, permission: route.permission, alsoPermission: route.alsoPermission }}
           permissions={user.permissions}
         />
       </ShellLayout>
@@ -220,7 +230,7 @@ function RouteContent() {
   useEffect(() => {
     if (!route?.permission || loading) return;
     if (!user) router.replace("/login");
-    else if (!user.permissions.includes(route.permission)) router.replace("/unauthorized");
+    else if (!canOpenRoute(route, user.permissions)) router.replace("/unauthorized");
   }, [loading, route, router, user]);
 
   if (pathname === "/") return <LoadingScreen />;
@@ -234,7 +244,7 @@ function RouteContent() {
   }
 
   if (route.permission) {
-    if (loading || !user || !user.permissions.includes(route.permission)) return <LoadingScreen />;
+    if (loading || !user || !canOpenRoute(route, user.permissions)) return <LoadingScreen />;
   }
 
   // Everything a logged-in user sees (except the login form) lives in one

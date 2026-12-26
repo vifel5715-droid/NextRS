@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getReimbursementRequestsAction } from "@/features/requests/actions/special-requests";
+import { getApReimbursementRequestsAction, getReimbursementRequestsAction } from "@/features/requests/actions/special-requests";
 import { attachmentError, attachmentResponse } from "@/server/services/attachment-response";
 import { getCurrentUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
@@ -15,13 +15,16 @@ async function handle(request: Request, params: Promise<{ id: string }>, headOnl
   const user = await getCurrentUser();
   if (!user) return attachmentError("Your session has expired. Please log in again.", 401);
   if (
-    !["create_request", "supervisor_dashboard", "purchaser_dashboard", "ap_officer_dashboard"]
+    !["create_request", "supervisor_dashboard", "purchaser_dashboard", "ap_officer_dashboard", "ap_officer_view"]
       .some((permission) => user.permissions.includes(permission))
   ) {
     return attachmentError("Permission denied.", 403);
   }
 
-  const authorizedRequests = await getReimbursementRequestsAction();
+  // Accounting Supervisors/Managers (read-only AP Officer view) may open any department's attachment.
+  const authorizedRequests = user.permissions.includes("ap_officer_view")
+    ? await getApReimbursementRequestsAction()
+    : await getReimbursementRequestsAction();
   if (!authorizedRequests.some((entry) => entry.id === id)) {
     return attachmentError("You do not have access to this request's attachment.", 403);
   }

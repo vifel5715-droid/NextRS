@@ -628,7 +628,7 @@ export async function setItemCatalogLinkAction(itemId: number, value: unknown): 
 // F-ACC-003 Payment Request Form for an Item Request.
 // ---------------------------------------------------------------------------
 
-const FORM_VIEW_PERMISSIONS = ["urgent_items", "submitted_payment_requests", "ap_officer_dashboard"];
+const FORM_VIEW_PERMISSIONS = ["urgent_items", "submitted_payment_requests", "ap_officer_dashboard", "ap_officer_view"];
 const FORM_EDIT_PERMISSIONS = ["urgent_items", "ap_officer_dashboard"];
 
 export async function getItemPaymentRequestFormAction(requestId: number): Promise<ActionResult<ItemPaymentRequestForm>> {
@@ -668,7 +668,7 @@ export async function submitItemPaymentRequestFormAction(requestId: number): Pro
 export async function getSubmittedItemPaymentRequestsAction(): Promise<ActionResult<SubmittedPaymentRequest[]>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["submitted_payment_requests"]);
+    requirePermission(user, ["submitted_payment_requests", "ap_officer_view"]);
     return listSubmittedPaymentRequests("item", user);
   });
 }
