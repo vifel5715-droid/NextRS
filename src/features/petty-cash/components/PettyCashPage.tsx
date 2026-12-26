@@ -148,7 +148,7 @@ const PettyCashPage: React.FC<{ view?: CashPurchaseView }> = ({ view = "pending"
         { key: "receiver_name", label: "Name of Receiver" },
         { key: "cash_status", label: "Cash Status" },
         { key: "item_status", label: "Item Status" },
-        { key: "rr_number", label: "RR No." },
+        { key: "rr_number", label: "GRPO Series" },
         ...(isDeliveredView
           ? [
               { key: "delivered_at" as const, label: "Delivered" },
