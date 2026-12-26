@@ -498,6 +498,8 @@ export const urgentRequests = pgTable("urgent_requests", {
   payment_status: text("payment_status").notNull().default("pending"),
   payment_status_changed_by: uuid("payment_status_changed_by"),
   payment_status_changed_at: text("payment_status_changed_at"),
+  // Why AP Officer cancelled it (required when payment_status = "cancelled").
+  payment_status_reason: text("payment_status_reason"),
   // Optional supporting PDF (max 10 MB) attached to a payment request.
   attachment_name: text("attachment_name"),
   attachment_data: bytea("attachment_data"),
@@ -607,6 +609,7 @@ export const paymentRequestStatusHistory = pgTable("payment_request_status_histo
   urgent_request_id: integer("urgent_request_id").notNull().references(() => urgentRequests.id, { onDelete: "cascade" }),
   previous_status: text("previous_status").notNull(),
   new_status: text("new_status").notNull(),
+  reason: text("reason"),
   changed_by: uuid("changed_by").notNull(),
   changed_at: text("changed_at").notNull(),
 }, (table) => [

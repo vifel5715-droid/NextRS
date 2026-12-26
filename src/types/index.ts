@@ -315,6 +315,8 @@ export interface SubmittedPaymentRequest {
   requested_by?: string | null;
   purpose?: string | null;
   payment_status_changed_at?: string | null;
+  /** Why AP Officer cancelled the request. */
+  payment_status_reason?: string | null;
   /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
   submitted: boolean;
 }

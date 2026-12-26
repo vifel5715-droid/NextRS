@@ -434,7 +434,8 @@ export const urgentRequestAPI = {
   getSubmittedPaymentRequestForms: () => call(getSubmittedUrgentPaymentRequestsAction()),
   getPaymentRequestRows: () => call(getPaymentRequestRowsAction()),
   // AP Officer only (also enforced server-side).
-  setPaymentRequestStatus: (requestId: number, status: string) => call(setPaymentRequestStatusAction(requestId, { status })),
+  setPaymentRequestStatus: (requestId: number, status: string, reason?: string) =>
+    call(setPaymentRequestStatusAction(requestId, { status, reason })),
 };
 
 export const reimbursementRequestAPI = {

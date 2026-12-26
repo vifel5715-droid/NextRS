@@ -72,6 +72,8 @@ const COLUMN_STATEMENTS = [
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending'",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_changed_by UUID",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_changed_at TEXT",
+  "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_reason TEXT",
+  "ALTER TABLE payment_request_status_history ADD COLUMN IF NOT EXISTS reason TEXT",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_name TEXT",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_data BYTEA",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_size INTEGER",

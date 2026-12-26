@@ -10,7 +10,8 @@ import { formatMilitaryDateTime } from "@/lib/utils/format";
 import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { useSubmittedPaymentRequests } from "@/features/purchase-requests/hooks/useSubmittedPaymentRequests";
 import PaymentStatusBadge from "@/features/purchase-requests/components/PaymentStatusBadge";
-import { PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/constants/payment-status";
+import DeleteReasonModal from "@/components/dialogs/DeleteReasonModal";
+import { PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, isPaymentStatus, type PaymentStatus } from "@/constants/payment-status";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import PaymentRequestFormFields, { type FormFields } from "@/features/requests/components/PaymentRequestFormFields";
 import { urgentRequestAPI, itemRequestAPI } from "@/lib/api";
@@ -40,9 +41,10 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const { startDate, endDate } = useDateRangeContext();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // "For Approval" = Manager-approved, waiting for AP Officer to complete and
-  // submit the form; "Submitted" = the form is done (read-only).
-  const [tab, setTab] = useState<"approval" | "submitted">(canEdit ? "approval" : "submitted");
+  // Tabs follow the payment status the AP Officer manages.
+  const [tab, setTab] = useState<PaymentStatus>("pending");
+  const statusOf = (row: SubmittedPaymentRequest): PaymentStatus =>
+    isPaymentStatus(row.payment_status) ? row.payment_status : "pending";
 
   const requestsInRange = useMemo(
     // Rows still waiting on AP Officer have no submission time yet — date them by creation.
@@ -50,10 +52,10 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
     [requests, startDate, endDate]
   );
 
-  const forApprovalCount = requestsInRange.filter((row) => !row.submitted).length;
-  const submittedCount = requestsInRange.length - forApprovalCount;
+  const countOf = (status: PaymentStatus) => requestsInRange.filter((row) => statusOf(row) === status).length;
   const tabRows = useMemo(
-    () => requestsInRange.filter((row) => (tab === "approval" ? !row.submitted : row.submitted)),
+    () => requestsInRange.filter((row) => statusOf(row) === tab),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [requestsInRange, tab]
   );
 
@@ -63,8 +65,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
     return tabRows.filter((row) =>
       row.serial.toLowerCase().includes(q) ||
       (row.department || "").toLowerCase().includes(q) ||
-      (row.payee || "").toLowerCase().includes(q) ||
-      (row.submitted_by_name || "").toLowerCase().includes(q)
+      (row.payee || "").toLowerCase().includes(q)
     );
   }, [tabRows, searchQuery]);
 
@@ -101,7 +102,6 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const [form, setForm] = useState<PaymentRequestForm | ItemPaymentRequestForm | null>(null);
   const [loadingForm, setLoadingForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
 
   // Click a row to drop its form down; click again (or Close) to fold it up.
   const toggleRow = (row: SubmittedPaymentRequest) => {
@@ -153,13 +153,19 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
 
   // AP Officer sets the payment status (Pending / Received / Cancelled).
   const [statusSavingId, setStatusSavingId] = useState<number | null>(null);
-  const changeStatus = async (row: SubmittedPaymentRequest, next: string) => {
-    if (next === (row.payment_status ?? "pending")) return;
+  // Cancelling asks for a reason first (modal); other changes ask for a plain confirmation.
+  const [cancelTarget, setCancelTarget] = useState<SubmittedPaymentRequest | null>(null);
+  const changeStatus = async (row: SubmittedPaymentRequest, next: string, reason?: string) => {
+    if (next === statusOf(row)) return;
+    if (next === "cancelled" && reason === undefined) {
+      setCancelTarget(row);
+      return;
+    }
     const label = PAYMENT_STATUS_LABELS[next as PaymentStatus] ?? next;
-    if (!window.confirm(`Change the status of ${row.serial} to "${label}"?`)) return;
+    if (next !== "cancelled" && !window.confirm(`Change the status of ${row.serial} to "${label}"?`)) return;
     setStatusSavingId(row.request_id);
     try {
-      await urgentRequestAPI.setPaymentRequestStatus(row.request_id, next);
+      await urgentRequestAPI.setPaymentRequestStatus(row.request_id, next, reason);
       await reload();
     } catch (error: unknown) {
       alert("Error updating status: " + getErrorMessage(error));
@@ -168,44 +174,27 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
     }
   };
 
-  // Manager-approved payment requests arrive here with the form not yet
-  // submitted — AP Officer completes it and submits it from this modal.
-  const submitForm = async () => {
-    if (!openRow || openRow.source !== "urgent") return;
-    setSubmitting(true);
-    try {
-      const res = await urgentRequestAPI.submitPaymentRequestForm(openRow.request_id);
-      setForm(res.data);
-      void reload();
-    } catch (error: unknown) {
-      alert("Error submitting Payment Request Form: " + getErrorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <Layout>
       <div className="page-header">
         <h1 className="page-title">Approval Payment Request</h1>
         <p className="page-subtitle">
-          {canEdit ? "Payment Request Forms — complete and submit the ones from the Manager; submitted forms are read-only except Received By." : "Every Payment Request Form you've submitted — read only from here on."}
+          Manager-approved payment requests — mark each one Pending, Received or Cancelled (a reason is required to cancel).
         </p>
       </div>
 
       <div className="dash-tabs mb-4">
-        <button className={`dash-tab ${tab === "approval" ? "active" : ""}`} onClick={() => setTab("approval")}>
-          For Approval<span className="dash-tab-badge">{forApprovalCount}</span>
-        </button>
-        <button className={`dash-tab ${tab === "submitted" ? "active" : ""}`} onClick={() => setTab("submitted")}>
-          Submitted<span className="dash-tab-badge">{submittedCount}</span>
-        </button>
+        {PAYMENT_STATUSES.map((status) => (
+          <button key={status} className={`dash-tab ${tab === status ? "active" : ""}`} onClick={() => setTab(status)}>
+            {PAYMENT_STATUS_LABELS[status]}<span className="dash-tab-badge">{countOf(status)}</span>
+          </button>
+        ))}
       </div>
 
       <ListToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search by Serial, Department, Payee, or Submitted By..."
+        searchPlaceholder="Search by Serial, Department, or Payee..."
         onExport={handleExport}
         exportDisabled={filteredRequests.length === 0}
       />
@@ -219,7 +208,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
         ) : tabRows.length === 0 ? (
           <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
             <i className="bi bi-file-earmark-text" style={{ fontSize: "2.5rem", display: "block", marginBottom: "12px" }}></i>
-            <p style={{ margin: 0, fontSize: "0.95rem" }}>{tab === "approval" ? "No payment requests waiting for approval." : "No submitted Payment Request Forms yet."}</p>
+            <p style={{ margin: 0, fontSize: "0.95rem" }}>{`No ${PAYMENT_STATUS_LABELS[tab].toLowerCase()} payment requests.`}</p>
           </div>
         ) : filteredRequests.length === 0 ? (
           <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
@@ -237,8 +226,8 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Department</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Payee</th>
                   <th style={{ padding: "12px 16px", textAlign: "right", color: "#5b21b6", fontWeight: 600 }}>Total Amount</th>
-                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted By</th>
-                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted At</th>
+                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Created</th>
+                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Approval</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Status</th>
                 </tr>
               </thead>
@@ -272,13 +261,11 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                     <td data-label="Total Amount" style={{ padding: "11px 16px", textAlign: "right", fontWeight: 600 }}>
                       ₱{Number(row.total_amount_due || 0).toFixed(2)}
                     </td>
-                    <td data-label="Submitted By" style={{ padding: "11px 16px" }}>{row.submitted_by_name || "—"}</td>
-                    <td data-label="Submitted At" style={{ padding: "11px 16px", color: "#6b7280", whiteSpace: "nowrap" }}>
-                      {row.submitted_at ? (
-                        formatMilitaryDateTime(row.submitted_at)
-                      ) : (
-                        <span className="badge bg-warning text-dark">For AP Officer</span>
-                      )}
+                    <td data-label="Created" style={{ padding: "11px 16px", color: "#6b7280", whiteSpace: "nowrap" }}>
+                      {formatMilitaryDateTime(row.created_at)}
+                    </td>
+                    <td data-label="Approval" style={{ padding: "11px 16px" }}>
+                      <span className="badge bg-success">Approved (Manager)</span>
                     </td>
                     <td
                       data-label="Status"
@@ -291,9 +278,9 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                       ) : isApOfficer ? (
                         // AP Officer only (the server enforces it too); a confirmation precedes every change.
                         <select
-                          className={`form-select form-select-sm fw-semibold ${row.payment_status === "received" ? "text-success" : row.payment_status === "cancelled" ? "text-danger" : "text-warning"}`}
+                          className={`form-select form-select-sm fw-semibold ${statusOf(row) === "received" ? "text-success" : statusOf(row) === "cancelled" ? "text-danger" : "text-warning"}`}
                           style={{ minWidth: "130px" }}
-                          value={row.payment_status ?? "pending"}
+                          value={statusOf(row)}
                           disabled={statusSavingId === row.request_id}
                           onChange={(e) => void changeStatus(row, e.target.value)}
                         >
@@ -309,6 +296,14 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                   {expanded && (
                     <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
                       <td colSpan={9} style={{ padding: "16px 24px" }}>
+                        {statusOf(row) === "cancelled" && (
+                          <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.85rem" }}>
+                            <strong>Cancelled</strong>
+                            {row.payment_status_changed_by_name ? ` by ${row.payment_status_changed_by_name}` : ""}
+                            {row.payment_status_changed_at ? ` on ${formatMilitaryDateTime(row.payment_status_changed_at)}` : ""}
+                            {row.payment_status_reason ? ` — Reason: ${row.payment_status_reason}` : ""}
+                          </div>
+                        )}
                         {row.source === "urgent" && (
                           <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} printButton />
                         )}
@@ -320,12 +315,10 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                             form={form}
                             requestSerial={row.serial}
                             saving={saving}
-                            submitting={submitting}
                             canEditReceivedBy={canEdit}
                             detailsReadOnly={isApOfficer}
                             onClose={closeForm}
                             onSave={saveForm}
-                            onSubmit={canEdit && row.source === "urgent" ? submitForm : undefined}
                           />
                         )}
                       </td>
@@ -339,6 +332,16 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
           </div>
         )}
       </div>
+      <DeleteReasonModal
+        isOpen={cancelTarget !== null}
+        title="Cancel Payment Request"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={(reason) => {
+          const target = cancelTarget;
+          setCancelTarget(null);
+          if (target) void changeStatus(target, "cancelled", reason);
+        }}
+      />
     </Layout>
   );
 };

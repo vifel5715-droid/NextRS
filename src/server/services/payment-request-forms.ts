@@ -306,6 +306,7 @@ export async function listSubmittedPaymentRequests(
             requested_by: urgentRequests.requested_by,
             payment_status_changed_by: urgentRequests.payment_status_changed_by,
             payment_status_changed_at: urgentRequests.payment_status_changed_at,
+            payment_status_reason: urgentRequests.payment_status_reason,
           })
           .from(urgentRequests)
           .leftJoin(paymentRequestForms, eq(paymentRequestForms.urgent_request_id, urgentRequests.id))
@@ -340,6 +341,7 @@ export async function listSubmittedPaymentRequests(
             requested_by: sql<string | null>`null`,
             payment_status_changed_by: sql<string | null>`null`,
             payment_status_changed_at: sql<string | null>`null`,
+            payment_status_reason: sql<string | null>`null`,
           })
           .from(itemPaymentRequestForms)
           .innerJoin(itemRequests, eq(itemRequests.id, itemPaymentRequestForms.item_request_id))
@@ -403,5 +405,6 @@ export async function listSubmittedPaymentRequests(
     requested_by: row.requested_by,
     payment_status_changed_by_name: row.payment_status_changed_by ? nameById.get(row.payment_status_changed_by) ?? null : null,
     payment_status_changed_at: row.payment_status_changed_at,
+    payment_status_reason: row.payment_status_reason,
   }));
 }

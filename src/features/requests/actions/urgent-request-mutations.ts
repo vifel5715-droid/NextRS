@@ -562,6 +562,9 @@ export async function setPaymentRequestStatusAction(requestId: number, value: un
     const input = asRecord(value);
     if (!isPaymentStatus(input.status)) throw new Error("Invalid payment status.");
     const status = input.status;
+    // Cancelling needs a reason; any other status clears it.
+    const reason = status === "cancelled" ? (optionalString(input, "reason", 500, "cancellation reason") ?? "").trim() : "";
+    if (status === "cancelled" && !reason) throw new Error("A reason is required to cancel a payment request.");
 
     const department = await getDb().transaction(async (tx) => {
       const [existing] = await tx.select().from(urgentRequests).where(eq(urgentRequests.id, requestId)).for("update");
@@ -573,12 +576,18 @@ export async function setPaymentRequestStatusAction(requestId: number, value: un
       const now = new Date().toISOString();
       await tx
         .update(urgentRequests)
-        .set({ payment_status: status, payment_status_changed_by: user.id, payment_status_changed_at: now })
+        .set({
+          payment_status: status,
+          payment_status_changed_by: user.id,
+          payment_status_changed_at: now,
+          payment_status_reason: reason ? reason.toUpperCase() : null,
+        })
         .where(eq(urgentRequests.id, requestId));
       await tx.insert(paymentRequestStatusHistory).values({
         urgent_request_id: requestId,
         previous_status: existing.payment_status,
         new_status: status,
+        reason: reason ? reason.toUpperCase() : null,
         changed_by: user.id,
         changed_at: now,
       });

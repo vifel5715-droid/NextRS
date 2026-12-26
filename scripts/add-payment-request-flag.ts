@@ -32,6 +32,8 @@ async function main() {
         changed_by UUID NOT NULL,
         changed_at TEXT NOT NULL
       )`);
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_reason TEXT");
+    await pool.query("ALTER TABLE payment_request_status_history ADD COLUMN IF NOT EXISTS reason TEXT");
     await pool.query("CREATE INDEX IF NOT EXISTS payment_request_status_history_request_idx ON payment_request_status_history (urgent_request_id)");
     // Optional supporting PDF on a payment request.
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_name TEXT");

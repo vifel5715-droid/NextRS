@@ -23,22 +23,22 @@ export type PaymentRequestsView = "approval" | "pending" | "completed";
 
 /**
  * Where a payment request sits, for the Staff/Manager pages:
- *  - approval:  waiting on the Manager or on AP Officer (form not submitted yet)
- *  - pending:   AP Officer submitted the form; payment status is still Pending
+ *  - approval:  waiting on the Manager (or declined by the Manager)
+ *  - pending:   Manager approved it; AP Officer has not marked it Received/Cancelled
  *  - completed: AP Officer set the payment status to Received or Cancelled
  */
 export function paymentRequestStage(row: SubmittedPaymentRequest): PaymentRequestsView {
   // AP Officer marked it Received or Cancelled: done.
   if ((row.payment_status ?? "pending") !== "pending") return "completed";
-  return row.submitted ? "pending" : "approval";
+  // Approved by the Manager, waiting on AP Officer; otherwise still in Manager approval (or declined).
+  return row.supervisor_status === "approved" ? "pending" : "approval";
 }
 
 // Where the request is in the approval chain (not the payment status).
 function statusOf(row: SubmittedPaymentRequest): { text: string; className: string } {
   if (row.supervisor_status === "rejected") return { text: "Declined (Manager)", className: "bg-danger" };
   if (row.supervisor_status === "pending") return { text: "For Manager Approval", className: "bg-warning text-dark" };
-  if (!row.submitted) return { text: "For AP Officer", className: "bg-warning text-dark" };
-  return { text: "Form Submitted", className: "bg-primary" };
+  return { text: "Approved (Manager)", className: "bg-success" };
 }
 
 const headStyle = { padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 } as const;
@@ -241,6 +241,14 @@ const PaymentRequestsPanel: React.FC<{
                       {expanded && (
                         <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
                           <td colSpan={9} style={{ padding: "16px 24px" }}>
+                            {row.payment_status === "cancelled" && (
+                              <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.85rem" }}>
+                                <strong>Cancelled</strong>
+                                {row.payment_status_changed_by_name ? ` by ${row.payment_status_changed_by_name}` : ""}
+                                {row.payment_status_changed_at ? ` on ${formatMilitaryDateTime(row.payment_status_changed_at)}` : ""}
+                                {row.payment_status_reason ? ` — Reason: ${row.payment_status_reason}` : ""}
+                              </div>
+                            )}
                             <UrgentAttachmentLink
                               requestId={row.request_id}
                               attachmentName={row.attachment_name}

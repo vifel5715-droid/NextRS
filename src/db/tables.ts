@@ -326,6 +326,7 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         payment_status TEXT NOT NULL DEFAULT 'pending',
         payment_status_changed_by UUID,
         payment_status_changed_at TEXT,
+        payment_status_reason TEXT,
         attachment_name TEXT,
         attachment_data BYTEA,
         attachment_size INTEGER,
@@ -394,6 +395,7 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         urgent_request_id INTEGER NOT NULL,
         previous_status TEXT NOT NULL,
         new_status TEXT NOT NULL,
+        reason TEXT,
         changed_by UUID NOT NULL,
         changed_at TEXT NOT NULL,
 
