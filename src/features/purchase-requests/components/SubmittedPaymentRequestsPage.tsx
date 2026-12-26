@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { Fragment, useMemo, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import Layout from "@/components/layout/Layout";
-import Modal from "@/components/dialogs/Modal";
 import ListToolbar from "@/components/tables/ListToolbar";
 import DateRangeFilter from "@/components/forms/DateRangeFilter";
 import { useDateRangeContext } from "@/components/providers/DateRangeProvider";
@@ -96,6 +95,15 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const [loadingForm, setLoadingForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Click a row to drop its form down; click again (or Close) to fold it up.
+  const toggleRow = (row: SubmittedPaymentRequest) => {
+    if (openRow && openRow.source === row.source && openRow.request_id === row.request_id) {
+      closeForm();
+      return;
+    }
+    void openForm(row);
+  };
 
   const openForm = async (row: SubmittedPaymentRequest) => {
     setOpenRow(row);
@@ -199,6 +207,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
             <table className="simple-list-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
               <thead>
                 <tr style={{ background: "#ede9fe", borderBottom: "2px solid #c4b5fd" }}>
+                  <th style={{ width: "36px" }}></th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Type</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Serial</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Department</th>
@@ -206,15 +215,20 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                   <th style={{ padding: "12px 16px", textAlign: "right", color: "#5b21b6", fontWeight: 600 }}>Total Amount</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted By</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted At</th>
-                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}></th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRequests.map((row, i) => (
+                {filteredRequests.map((row, i) => {
+                  const expanded = openRow?.source === row.source && openRow?.request_id === row.request_id;
+                  return (
+                  <Fragment key={`${row.source}-${row.request_id}`}>
                   <tr
-                    key={`${row.source}-${row.request_id}`}
-                    style={{ borderBottom: "1px solid #ddd6fe", background: i % 2 === 0 ? "#faf5ff" : "#fff" }}
+                    onClick={() => toggleRow(row)}
+                    style={{ borderBottom: expanded ? "none" : "1px solid #ddd6fe", background: expanded ? "#ede9fe" : i % 2 === 0 ? "#faf5ff" : "#fff", cursor: "pointer" }}
                   >
+                    <td style={{ padding: "11px 0 11px 14px", color: "#5b21b6" }}>
+                      <i className={`bi bi-chevron-${expanded ? "down" : "right"}`}></i>
+                    </td>
                     <td data-label="Type" style={{ padding: "11px 16px" }}>
                       <span
                         className="d-inline-flex align-items-center rounded-pill px-3 py-1 fw-semibold"
@@ -241,37 +255,36 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                         <span className="badge bg-warning text-dark">For AP Officer</span>
                       )}
                     </td>
-                    <td data-label="" style={{ padding: "11px 16px" }}>
-                      <button className="btn btn-sm btn-outline-primary" onClick={() => openForm(row)}>
-                        <i className={`bi ${canEdit && !row.submitted ? "bi-pencil-square" : "bi-eye"} me-1`}></i>
-                        {canEdit && !row.submitted ? "Edit" : "Open"}
-                      </button>
-                    </td>
                   </tr>
-                ))}
+                  {expanded && (
+                    <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
+                      <td colSpan={8} style={{ padding: "16px 24px" }}>
+                        {loadingForm || !form ? (
+                          <div className="p-3 text-muted">Loading...</div>
+                        ) : (
+                          <PaymentRequestFormFields
+                            key={`${row.source}-${row.request_id}`}
+                            form={form}
+                            requestSerial={row.serial}
+                            saving={saving}
+                            submitting={submitting}
+                            canEditReceivedBy={canEdit}
+                            onClose={closeForm}
+                            onSave={saveForm}
+                            onSubmit={canEdit && row.source === "urgent" ? submitForm : undefined}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
-
-      <Modal isOpen={openRow !== null} onClose={closeForm} title="Payment Request — F-ACC-003">
-        {loadingForm || !form ? (
-          <div className="p-3 text-muted">Loading...</div>
-        ) : (
-          <PaymentRequestFormFields
-            key={`${openRow?.source}-${openRow?.request_id}`}
-            form={form}
-            requestSerial={openRow?.serial ?? ""}
-            saving={saving}
-            submitting={submitting}
-            canEditReceivedBy={canEdit}
-            onClose={closeForm}
-            onSave={saveForm}
-            onSubmit={canEdit && openRow?.source === "urgent" ? submitForm : undefined}
-          />
-        )}
-      </Modal>
     </Layout>
   );
 };
