@@ -431,6 +431,77 @@ export async function submitUrgentPaymentRequestFormAction(requestId: number): P
 }
 
 /**
+ * Edit a payment request's details (payee, date needed, purpose, note and the
+ * particulars) — only while the Manager has not reviewed it. Same people as
+ * the attachment update: the requester, Secretary/Supervisor/Manager of the
+ * department, admin. The item lines are replaced as a whole.
+ */
+export async function updatePaymentRequestAction(requestId: number, value: unknown): Promise<ActionResult<void>> {
+  return runAction(async () => {
+    const user = await requireUser();
+    requirePermission(user, ["create_request"]);
+    assertId(requestId, "request ID");
+    const input = asRecord(value);
+    const payee = optionalString(input, "payee", 200);
+    if (!payee) throw new Error("Payee is required for a payment request.");
+    const purpose = requiredString(input, "purpose", 2000).toUpperCase();
+    const dateNeeded = optionalIsoDate(input.date_needed, "Date Needed") ?? null;
+    if (!dateNeeded) throw new Error("Date Needed is required for a payment request.");
+    const note = optionalString(input, "note", 1000);
+    const items = parseUrgentItems(input.items);
+    if (items.some((item) => !item.amount)) throw new Error("Enter an amount for every item of a payment request.");
+
+    const now = new Date().toISOString();
+    const department = await getDb().transaction(async (tx) => {
+      const [existing] = await tx.select({
+        id: urgentRequests.id,
+        department: urgentRequests.department,
+        created_by: urgentRequests.created_by,
+        requested_by: urgentRequests.requested_by,
+        is_payment_request: urgentRequests.is_payment_request,
+        supervisor_status: urgentRequests.supervisor_status,
+      }).from(urgentRequests).where(eq(urgentRequests.id, requestId)).for("update");
+      if (!existing || !existing.is_payment_request) throw new Error("Payment request not found.");
+      requireDepartmentAccess(user, existing.department);
+      if (
+        user.roleKey !== "admin" &&
+        !["secretary", "supervisor", "manager"].includes(user.roleKey) &&
+        !isRequestOwner(user, existing)
+      ) {
+        throw new Error("You can only edit your own request.");
+      }
+      if (existing.supervisor_status !== "pending") {
+        throw new Error("This request has already been reviewed by the Manager and can no longer be edited.");
+      }
+
+      await tx.update(urgentRequests).set({ purpose, date_needed: dateNeeded }).where(eq(urgentRequests.id, requestId));
+      await tx.delete(urgentRequestItems).where(eq(urgentRequestItems.request_id, requestId));
+      await tx.insert(urgentRequestItems).values(
+        items.map((item) => ({
+          request_id: requestId,
+          item_description: item.item_description,
+          quantity: item.quantity,
+          uom: item.uom,
+          is_inventoriable: false,
+          purchasing_transaction: "payment_request",
+          amount: item.amount,
+          created_at: now,
+        }))
+      );
+      const [form] = await tx.select().from(paymentRequestForms).where(eq(paymentRequestForms.urgent_request_id, requestId)).for("update");
+      const formValues = { payee: payee.toUpperCase(), note: note ?? null, date_needed: null, total_amount_due: null, updated_at: now };
+      if (form) {
+        await tx.update(paymentRequestForms).set(formValues).where(eq(paymentRequestForms.urgent_request_id, requestId));
+      } else {
+        await tx.insert(paymentRequestForms).values({ urgent_request_id: requestId, ...formValues, created_by: user.id, created_at: now });
+      }
+      return existing.department;
+    });
+    await publishRequestChanged({ type: "urgent", action: "updated", id: requestId, department });
+  });
+}
+
+/**
  * Add or replace the supporting PDF of a payment request — only while the
  * Manager has not approved it yet (a declined or approved request is locked,
  * so the document can't change after the sign-off). Allowed for the requester

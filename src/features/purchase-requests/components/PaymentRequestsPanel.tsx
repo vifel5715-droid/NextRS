@@ -10,6 +10,7 @@ import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { useRequestsChanged } from "@/hooks/useRequestsChanged";
 import PaymentStatusBadge from "@/features/purchase-requests/components/PaymentStatusBadge";
 import { PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/constants/payment-status";
+import PaymentRequestEditForm from "@/features/purchase-requests/components/PaymentRequestEditForm";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import PaymentRequestFormFields from "@/features/requests/components/PaymentRequestFormFields";
 import { urgentRequestAPI } from "@/lib/api";
@@ -56,7 +57,7 @@ const PaymentRequestsPanel: React.FC<{
   const { user } = useAuth();
   // Requester (and Secretary/Supervisor/Manager of the department, admin) may update the
   // attachment until the Manager reviews the request. The server re-checks all of this.
-  const canReplaceAttachment = (row: SubmittedPaymentRequest) => {
+  const canEditDetails = (row: SubmittedPaymentRequest) => {
     if (!user || !user.permissions.includes("create_request") || row.supervisor_status !== "pending") return false;
     const role = user.role.trim().toLowerCase();
     if (role === "admin") return true;
@@ -64,6 +65,7 @@ const PaymentRequestsPanel: React.FC<{
     if (["secretary", "supervisor", "manager"].includes(role)) return true;
     return row.created_by_id === user.id || (row.requested_by ?? "").trim().toUpperCase() === user.name.trim().toUpperCase();
   };
+  const canReplaceAttachment = canEditDetails;
   const [declineTarget, setDeclineTarget] = useState<number | null>(null);
   const [rows, setRows] = useState<SubmittedPaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -122,13 +124,20 @@ const PaymentRequestsPanel: React.FC<{
   const [form, setForm] = useState<PaymentRequestForm | null>(null);
   const [loadingForm, setLoadingForm] = useState(false);
 
+  const [editing, setEditing] = useState(false);
+
   const toggle = async (row: SubmittedPaymentRequest) => {
+    setEditing(false);
     if (openId === row.request_id) {
       setOpenId(null);
       setForm(null);
       return;
     }
     setOpenId(row.request_id);
+    await loadForm(row);
+  };
+
+  const loadForm = async (row: SubmittedPaymentRequest) => {
     setForm(null);
     setLoadingForm(true);
     try {
@@ -242,8 +251,28 @@ const PaymentRequestsPanel: React.FC<{
                               canReplace={canReplaceAttachment(row)}
                               onReplaced={() => void load()}
                             />
+                            {canEditDetails(row) && form && !editing && (
+                              <div className="mb-3">
+                                <button className="btn btn-sm btn-outline-primary" onClick={() => setEditing(true)}>
+                                  <i className="bi bi-pencil-square me-1"></i>Edit Details
+                                </button>
+                              </div>
+                            )}
                             {loadingForm || !form ? (
                               <div className="p-3 text-muted">Loading...</div>
+                            ) : editing ? (
+                              <PaymentRequestEditForm
+                                key={row.request_id}
+                                requestId={row.request_id}
+                                purpose={row.purpose ?? ""}
+                                form={form}
+                                onCancel={() => setEditing(false)}
+                                onSaved={() => {
+                                  setEditing(false);
+                                  void load();
+                                  void loadForm(row);
+                                }}
+                              />
                             ) : (
                               <PaymentRequestFormFields
                                 key={row.request_id}

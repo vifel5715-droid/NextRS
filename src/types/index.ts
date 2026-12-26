@@ -313,6 +313,7 @@ export interface SubmittedPaymentRequest {
   /** Requester identity — lets the requester update the attachment before the Manager reviews. */
   created_by_id?: string | null;
   requested_by?: string | null;
+  purpose?: string | null;
   payment_status_changed_at?: string | null;
   /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
   submitted: boolean;
