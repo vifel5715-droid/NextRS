@@ -248,13 +248,6 @@ const PaymentRequestsPanel: React.FC<{
                               canReplace={canReplaceAttachment(row)}
                               onReplaced={() => void load()}
                             />
-                            {canEditDetails(row) && form && !editing && (
-                              <div className="mb-3">
-                                <button className="btn btn-sm btn-outline-primary" onClick={() => setEditing(true)}>
-                                  <i className="bi bi-pencil-square me-1"></i>Edit Details
-                                </button>
-                              </div>
-                            )}
                             {loadingForm || !form ? (
                               <div className="p-3 text-muted">Loading...</div>
                             ) : editing ? (
@@ -277,6 +270,13 @@ const PaymentRequestsPanel: React.FC<{
                                 requestSerial={row.serial}
                                 saving={false}
                                 detailsReadOnly
+                                extraActions={
+                                  canEditDetails(row) ? (
+                                    <button className="btn btn-outline-primary" onClick={() => setEditing(true)}>
+                                      <i className="bi bi-pencil-square me-1"></i>Edit Details
+                                    </button>
+                                  ) : undefined
+                                }
                                 onClose={() => {
                                   setOpenId(null);
                                   setForm(null);

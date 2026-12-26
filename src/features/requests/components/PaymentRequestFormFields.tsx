@@ -66,7 +66,9 @@ const PaymentRequestFormFields: React.FC<{
   canEditReceivedBy?: boolean;
   /** AP Officer view: every request detail is read-only (the server enforces it too); only Received By can be filled in. */
   detailsReadOnly?: boolean;
-}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditReceivedBy = false, detailsReadOnly = false }) => {
+  /** Extra buttons placed in the action bar, before Print (e.g. "Edit Details"). */
+  extraActions?: React.ReactNode;
+}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditReceivedBy = false, detailsReadOnly = false, extraActions }) => {
   const [fields, setFields] = useState<FormFields>({
     payee: form.payee || "",
     department: form.department || "",
@@ -189,6 +191,7 @@ const PaymentRequestFormFields: React.FC<{
       </div>
 
       <div className="d-flex justify-content-end gap-2">
+        {extraActions}
         <button
           className="btn btn-outline-secondary"
           onClick={async () => {
