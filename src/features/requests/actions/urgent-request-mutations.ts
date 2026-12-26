@@ -62,7 +62,7 @@ async function loadUrgentRequest(id: number) {
 
 /**
  * Creates an Urgent Request and its free-style items in one transaction, so
- * a header can never exist without its items. Serial "URG-<year>-NNNNNN",
+ * a header can never exist without its items. Serial "PAR-<year>-NNNNNN" (earlier requests keep their "URG-" serials),
  * allocated under an advisory lock (legacy "URG-00-<year>-" serials are
  * still counted so numbering continues from them).
  */
@@ -106,9 +106,12 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
       const serials = await tx
         .select({ serial: urgentRequests.serial })
         .from(urgentRequests)
-        .where(sql`${urgentRequests.serial} LIKE ${`URG-${year}-%`} OR ${urgentRequests.serial} LIKE ${`URG-00-${year}-%`}`);
-      // Legacy URG-00-<year>- serials share the numbering, so they are read too.
-      const serial = nextSerial(`URG-${year}-`, serials.map((row) => row.serial));
+        .where(
+          sql`${urgentRequests.serial} LIKE ${`PAR-${year}-%`} OR ${urgentRequests.serial} LIKE ${`URG-${year}-%`} OR ${urgentRequests.serial} LIKE ${`URG-00-${year}-%`}`
+        );
+      // Earlier URG-<year>- and legacy URG-00-<year>- serials share the
+      // numbering, so they are read too and the sequence carries on from them.
+      const serial = nextSerial(`PAR-${year}-`, serials.map((row) => row.serial));
 
       const [request] = await tx
         .insert(urgentRequests)

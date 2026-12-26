@@ -455,7 +455,7 @@ export const rolePermissions = pgTable("role_permissions", {
  */
 export const urgentRequests = pgTable("urgent_requests", {
   id: serial("id").primaryKey(),
-  serial: text("serial").notNull().unique(), // "URG-2026-000001"
+  serial: text("serial").notNull().unique(), // "PAR-2026-000001" (older rows: "URG-...")
   department: text("department").notNull(),
   created_by: uuid("created_by").notNull(),
   requested_by: text("requested_by"),

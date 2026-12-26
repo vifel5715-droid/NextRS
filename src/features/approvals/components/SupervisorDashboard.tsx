@@ -309,7 +309,7 @@ const SupervisorDashboard: React.FC = () => {
             className={tabClass(activeUrgentTab)}
             onClick={() => { setActiveReimbursementTab(false); setActiveUrgentTab(true); }}
           >
-            Urgent Requests<span className="dash-tab-badge">
+            Payment Requests<span className="dash-tab-badge">
               {urgentRequests.filter((r) => r.supervisor_status === "pending").length}
             </span>
           </button>
@@ -654,7 +654,7 @@ const SupervisorDashboard: React.FC = () => {
           </div>
 
           <div>
-            <ListStatusMessage loading={loadingUrgentRequests} empty={urgentRequests.length === 0} loadingText="Loading urgent requests..." emptyText="No urgent requests." />
+            <ListStatusMessage loading={loadingUrgentRequests} empty={urgentRequests.length === 0} loadingText="Loading payment requests..." emptyText="No payment requests." />
             {urgentRequests.map((row) => {
               const expanded = expandedUrgentIds.has(row.id);
               return (
@@ -908,7 +908,7 @@ const SupervisorDashboard: React.FC = () => {
 
       <DeleteReasonModal
         isOpen={urgentDeclineTarget !== null}
-        title="Decline Urgent Request"
+        title="Decline Payment Request"
         onClose={() => setUrgentDeclineTarget(null)}
         onConfirm={(reason) => {
           if (urgentDeclineTarget !== null) void reviewUrgentRequestAsSupervisor(urgentDeclineTarget, "rejected", reason);
