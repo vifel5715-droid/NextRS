@@ -12,6 +12,7 @@
     "test-login": "tsx scripts/test-login.ts",
     "reset-admin": "tsx scripts/reset-admin.ts",
     "migrate:skip-purchaser": "tsx scripts/skip-purchaser-reimbursements.ts",
+    "migrate:payment-flag": "tsx scripts/add-payment-request-flag.ts",
     "clear-requests": "tsx scripts/clear-requests.ts",
     "drop-tables": "tsx scripts/drop-tables.ts",
     "debug-db": "tsx scripts/debug-db.ts",

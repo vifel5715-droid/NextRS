@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { ItemPaymentRequestForm, PaymentRequestForm, SubmittedPaymentRequest } from "@/types";
 import { type AuthorizedUser } from "@/lib/auth";
 import { hasAnyPermission, isDepartmentScoped, requireDepartmentAccess } from "@/lib/permissions";
@@ -51,7 +51,7 @@ interface ParentInfo {
   created_at: string;
   requested_by: string | null;
   date_needed: string | null;
-  /** Urgent Requests only become payable once Stockroom has cleared them. */
+  /** Urgent Requests become payable once Stockroom has cleared them — or, for payment requests, once the Manager has approved them. */
   payable: boolean;
 }
 
@@ -65,7 +65,10 @@ async function loadParent(source: FormSource, requestId: number): Promise<Parent
       created_at: request.created_at,
       requested_by: request.requested_by,
       date_needed: request.date_needed,
-      payable: request.stockroom_status === "approved" || request.stockroom_status === "not_required",
+      payable:
+        request.stockroom_status === "approved" ||
+        request.stockroom_status === "not_required" ||
+        (request.is_payment_request && request.supervisor_status === "approved"),
     };
   }
   const [request] = await db.select().from(itemRequests).where(eq(itemRequests.id, requestId)).limit(1);
@@ -250,9 +253,11 @@ export async function listSubmittedPaymentRequests(
   const db = getDb();
   const rows =
     source === "urgent"
-      ? await db
+      ? // Submitted forms, plus Manager-approved payment requests whose form
+        // AP Officer has not completed yet (they come straight from the Manager).
+        await db
           .select({
-            request_id: paymentRequestForms.urgent_request_id,
+            request_id: urgentRequests.id,
             serial: urgentRequests.serial,
             request_department: urgentRequests.department,
             department: paymentRequestForms.department,
@@ -260,12 +265,18 @@ export async function listSubmittedPaymentRequests(
             total_amount_due: paymentRequestForms.total_amount_due,
             submitted_by: paymentRequestForms.submitted_by,
             submitted_at: paymentRequestForms.submitted_at,
-            created_at: paymentRequestForms.created_at,
+            created_at: sql<string>`coalesce(${paymentRequestForms.created_at}, ${urgentRequests.created_at})`,
+            submitted: sql<boolean>`coalesce(${paymentRequestForms.submitted}, false)`,
           })
-          .from(paymentRequestForms)
-          .innerJoin(urgentRequests, eq(urgentRequests.id, paymentRequestForms.urgent_request_id))
-          .where(eq(paymentRequestForms.submitted, true))
-          .orderBy(desc(paymentRequestForms.submitted_at))
+          .from(urgentRequests)
+          .leftJoin(paymentRequestForms, eq(paymentRequestForms.urgent_request_id, urgentRequests.id))
+          .where(
+            or(
+              eq(paymentRequestForms.submitted, true),
+              and(eq(urgentRequests.is_payment_request, true), eq(urgentRequests.supervisor_status, "approved"))
+            )
+          )
+          .orderBy(desc(sql`coalesce(${paymentRequestForms.submitted_at}, ${urgentRequests.created_at})`))
       : await db
           .select({
             request_id: itemPaymentRequestForms.item_request_id,
@@ -276,7 +287,8 @@ export async function listSubmittedPaymentRequests(
             total_amount_due: itemPaymentRequestForms.total_amount_due,
             submitted_by: itemPaymentRequestForms.submitted_by,
             submitted_at: itemPaymentRequestForms.submitted_at,
-            created_at: itemPaymentRequestForms.created_at,
+            created_at: sql<string>`${itemPaymentRequestForms.created_at}`,
+            submitted: sql<boolean>`${itemPaymentRequestForms.submitted}`,
           })
           .from(itemPaymentRequestForms)
           .innerJoin(itemRequests, eq(itemRequests.id, itemPaymentRequestForms.item_request_id))
@@ -323,5 +335,6 @@ export async function listSubmittedPaymentRequests(
     submitted_by_name: row.submitted_by ? nameById.get(row.submitted_by) ?? null : null,
     submitted_at: row.submitted_at,
     created_at: row.created_at,
+    submitted: row.submitted,
   }));
 }

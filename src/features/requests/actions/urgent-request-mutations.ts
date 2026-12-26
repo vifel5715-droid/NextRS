@@ -80,6 +80,11 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
     const remarks = optionalString(input, "remarks", 5000);
     const dateNeeded = optionalIsoDate(input.date_needed, "Date Needed") ?? null;
     const items = parseUrgentItems(input.items);
+    // "Create Payment Request" sends is_payment_request; every item must then be priced.
+    const isPaymentRequest = input.is_payment_request === true;
+    if (isPaymentRequest && items.some((item) => !item.amount)) {
+      throw new Error("Enter an amount for every item of a payment request.");
+    }
 
     const db = getDb();
     const now = new Date();
@@ -125,6 +130,7 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
           date_needed: dateNeeded,
           supervisor_status: "pending",
           stockroom_status: "pending",
+          is_payment_request: isPaymentRequest,
           created_at: now.toISOString(),
         })
         .returning({ id: urgentRequests.id, serial: urgentRequests.serial });
@@ -365,7 +371,9 @@ export async function saveUrgentPaymentRequestFormAction(
 export async function submitUrgentPaymentRequestFormAction(requestId: number): Promise<ActionResult<PaymentRequestForm>> {
   return runAction(async () => {
     const user = await requireUser();
-    requirePermission(user, ["purchaser_dashboard"]);
+    // Purchaser submits forms from Stockroom-cleared requests; AP Officer submits
+    // the ones that come straight from the Manager (is_payment_request).
+    requirePermission(user, ["purchaser_dashboard", "ap_officer_dashboard"]);
     assertId(requestId, "request ID");
     const { department } = await submitPaymentRequestForm("urgent", requestId, user);
     await publishRequestChanged({ type: "urgent", action: "updated", id: requestId, department });

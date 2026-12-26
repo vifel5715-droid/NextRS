@@ -322,6 +322,7 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         stockroom_approved_by UUID,
         stockroom_approved_at TEXT,
         rejection_comment TEXT,
+        is_payment_request BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TEXT NOT NULL
       )`,
   },

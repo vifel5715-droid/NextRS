@@ -297,6 +297,8 @@ export interface SubmittedPaymentRequest {
   submitted_by_name: string | null;
   submitted_at: string | null;
   created_at: string;
+  /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
+  submitted: boolean;
 }
 
 /** Urgent Request workflow — Supervisor/Manager approval, then Stockroom
@@ -330,6 +332,8 @@ export interface UrgentRequest {
    * skipsStockroom). No one actually reviewed it, so
    * stockroom_approved_by/_name/_at all stay null in that case. */
   stockroom_status: "pending" | "approved" | "rejected" | "not_required";
+  /** Created via "Create Payment Request": Manager -> AP Officer, no Stockroom/Purchaser. */
+  is_payment_request?: boolean;
   stockroom_approved_by?: string;
   /** Resolved display name for the "Noted by:" stamp. */
   stockroom_approved_by_name?: string;

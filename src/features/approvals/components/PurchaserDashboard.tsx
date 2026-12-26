@@ -65,7 +65,10 @@ const PurchaserDashboard: React.FC = () => {
   // "not_required" — all-Not-Inventoriable requests skip Stockroom entirely
   // once Supervisor/Manager approves (see server's reviewAsSupervisor) —
   // still Purchasing's concern, just with nothing for Stockroom to have done.
-  const approvedRequests = urgentRequests.filter((r) => r.stockroom_status === "approved" || r.stockroom_status === "not_required");
+  const approvedRequests = urgentRequests.filter(
+    // Payment requests go Manager -> AP Officer and never reach Purchasing.
+    (r) => !r.is_payment_request && (r.stockroom_status === "approved" || r.stockroom_status === "not_required")
+  );
 
   // Search + Date Range — same shared toolbar pattern as every other list
   // page (see DateRangeFilter's ARCH note: the date range is app-wide, tied

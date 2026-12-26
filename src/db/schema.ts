@@ -487,6 +487,11 @@ export const urgentRequests = pgTable("urgent_requests", {
   // stage wrote it is unambiguous from context (supervisor_status vs
   // stockroom_status being "rejected"). Same sharing item_requests uses.
   rejection_comment: text("rejection_comment"),
+  // Created through "Create Payment Request" (every item priced up front).
+  // These follow Requestor -> Manager -> AP Officer: Manager approval marks
+  // stockroom_status "not_required" and the request lands on AP Officer's
+  // Submitted Payment Request page — no Stockroom or Purchaser step.
+  is_payment_request: boolean("is_payment_request").notNull().default(false),
   created_at: text("created_at").notNull(),
 }, (table) => [
   index("urgent_requests_department_idx").on(table.department),

@@ -396,7 +396,7 @@ export const rolesAPI = {
 export const urgentRequestAPI = {
   // is_inventoriable is Stockroom's call, set later via setItemInventoriable
   // below — the requester never submits it.
-  create: (data: { department: string; requested_by?: string; purpose: string; remarks?: string; date_needed?: string; items: Array<Omit<UrgentRequestItem, "is_inventoriable">> }) =>
+  create: (data: { department: string; requested_by?: string; purpose: string; remarks?: string; date_needed?: string; is_payment_request?: boolean; items: Array<Omit<UrgentRequestItem, "is_inventoriable">> }) =>
     call(createUrgentRequestAction(data)),
   reviewAsStockroom: (id: number, data: { decision: "approved" | "rejected"; rejection_comment?: string }) =>
     call(reviewUrgentAsStockroomAction(id, data)),

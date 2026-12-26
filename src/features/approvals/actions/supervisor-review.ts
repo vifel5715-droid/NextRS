@@ -19,6 +19,7 @@ import {
 import { recordAudit } from "@/server/audit/audit-log";
 import {
   canReviewAtSupervisorStage,
+  MANAGER_TIER_ROLES,
   needsManagerOnlyItemCheck,
   SUPERVISOR_STAGE_ROLES,
 } from "@/server/policies/approval-policy";
@@ -114,6 +115,16 @@ async function reviewSupervisorRequest(input: SupervisorReviewInput): Promise<vo
     const request = await lockPendingRequest(tx, input);
     requireDepartmentAccess(user, request.department);
 
+    // Payment requests go to a Manager only (same rule as reimbursements).
+    if (input.type === "urgent" && !MANAGER_TIER_ROLES.includes(user.roleKey)) {
+      const [flag] = await tx
+        .select({ isPayment: urgentRequests.is_payment_request })
+        .from(urgentRequests)
+        .where(eq(urgentRequests.id, input.id))
+        .limit(1);
+      if (flag?.isPayment) throw new ForbiddenError("Only a manager can approve payment requests.");
+    }
+
     const [creator] = await tx
       .select({ role: users.role })
       .from(users)
@@ -156,6 +167,15 @@ async function reviewSupervisorRequest(input: SupervisorReviewInput): Promise<vo
         .update(reimbursementRequests)
         .set({ purchaser_status: "approved", purchaser_approved_at: reviewedAt })
         .where(eq(reimbursementRequests.id, input.id));
+    }
+
+    // Payment requests (urgent_requests.is_payment_request) skip Stockroom:
+    // Manager approval hands them to the AP Officer.
+    if (input.type === "urgent" && input.decision === "approved") {
+      await tx
+        .update(urgentRequests)
+        .set({ stockroom_status: "not_required" })
+        .where(and(eq(urgentRequests.id, input.id), eq(urgentRequests.is_payment_request, true)));
     }
 
     await recordAudit(tx, {

@@ -178,6 +178,7 @@ export function useUrgentRequests() {
         requested_by: paymentFormData.requested_by || undefined,
         purpose: paymentFormData.purpose.toUpperCase(),
         date_needed: paymentFormData.date_needed || undefined,
+        is_payment_request: true,
         items: items.map((i) => ({
           item_description: i.item_description.toUpperCase(),
           quantity: i.quantity,

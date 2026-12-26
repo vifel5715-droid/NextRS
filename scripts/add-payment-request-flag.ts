@@ -1,0 +1,51 @@
+/**
+ * ARCH: One-time schema + data migration (run via `npm run migrate:payment-flag`).
+ *
+ * Payment requests created through "Create Payment Request" now follow
+ * Requestor -> Manager -> AP Officer, with no Stockroom or Purchaser step.
+ * They are marked by urgent_requests.is_payment_request. This script:
+ *   1. adds the column (idempotent);
+ *   2. flags existing requests that can only have come from that form — still
+ *      waiting on Stockroom, with every item already priced and routed as a
+ *      payment_request (a Purchaser can only route items after Stockroom);
+ *   3. for those already approved by a Manager, marks Stockroom "not_required"
+ *      so they reach the AP Officer.
+ * Safe to re-run. Run it BEFORE deploying/starting the build that reads the column.
+ */
+import { Pool } from "pg";
+import { env } from "../src/lib/env";
+
+async function main() {
+  const pool = new Pool({ connectionString: env.DATABASE_URL });
+  try {
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS is_payment_request BOOLEAN NOT NULL DEFAULT FALSE");
+
+    const flagged = await pool.query(
+      `UPDATE urgent_requests r
+          SET is_payment_request = TRUE
+        WHERE r.is_payment_request = FALSE
+          AND r.stockroom_status = 'pending'
+          AND EXISTS (SELECT 1 FROM urgent_request_items i WHERE i.request_id = r.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM urgent_request_items i
+             WHERE i.request_id = r.id
+               AND (i.purchasing_transaction IS DISTINCT FROM 'payment_request' OR i.amount IS NULL)
+          )`
+    );
+    const released = await pool.query(
+      `UPDATE urgent_requests
+          SET stockroom_status = 'not_required'
+        WHERE is_payment_request = TRUE
+          AND supervisor_status = 'approved'
+          AND stockroom_status = 'pending'`
+    );
+    console.log(`Flagged ${flagged.rowCount ?? 0} existing payment request(s); released ${released.rowCount ?? 0} to the AP Officer.`);
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

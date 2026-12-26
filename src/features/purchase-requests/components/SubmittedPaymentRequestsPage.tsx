@@ -37,7 +37,8 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
 
   const requestsInRange = useMemo(
-    () => filterByDateRange(requests, startDate, endDate, "submitted_at"),
+    // Rows still waiting on AP Officer have no submission time yet — date them by creation.
+    () => filterByDateRange(requests.map((row) => ({ ...row, listed_at: row.submitted_at ?? row.created_at })), startDate, endDate, "listed_at"),
     [requests, startDate, endDate]
   );
 
@@ -83,6 +84,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const [form, setForm] = useState<PaymentRequestForm | ItemPaymentRequestForm | null>(null);
   const [loadingForm, setLoadingForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const openForm = async (row: SubmittedPaymentRequest) => {
     setOpenRow(row);
@@ -120,6 +122,22 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
       alert("Error saving Payment Request Form: " + getErrorMessage(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Manager-approved payment requests arrive here with the form not yet
+  // submitted — AP Officer completes it and submits it from this modal.
+  const submitForm = async () => {
+    if (!openRow || openRow.source !== "urgent") return;
+    setSubmitting(true);
+    try {
+      const res = await urgentRequestAPI.submitPaymentRequestForm(openRow.request_id);
+      setForm(res.data);
+      void reload();
+    } catch (error: unknown) {
+      alert("Error submitting Payment Request Form: " + getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -197,7 +215,11 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                     </td>
                     <td data-label="Submitted By" style={{ padding: "11px 16px" }}>{row.submitted_by_name || "—"}</td>
                     <td data-label="Submitted At" style={{ padding: "11px 16px", color: "#6b7280", whiteSpace: "nowrap" }}>
-                      {row.submitted_at ? formatMilitaryDateTime(row.submitted_at) : "—"}
+                      {row.submitted_at ? (
+                        formatMilitaryDateTime(row.submitted_at)
+                      ) : (
+                        <span className="badge bg-warning text-dark">For AP Officer</span>
+                      )}
                     </td>
                     <td data-label="" style={{ padding: "11px 16px" }}>
                       <button className="btn btn-sm btn-outline-primary" onClick={() => openForm(row)}>
@@ -222,9 +244,11 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
             form={form}
             requestSerial={openRow?.serial ?? ""}
             saving={saving}
+            submitting={submitting}
             canEditAfterSubmit={canEdit}
             onClose={closeForm}
             onSave={saveForm}
+            onSubmit={canEdit && openRow?.source === "urgent" ? submitForm : undefined}
           />
         )}
       </Modal>
