@@ -15,7 +15,7 @@ import {
 } from "@/lib/validation";
 import { getDb } from "@/lib/db";
 import { lockSerialSequence, nextSerial } from "@/server/services/serial-numbers";
-import { urgentRequestItems, urgentRequests } from "@/db/schema";
+import { paymentRequestForms, urgentRequestItems, urgentRequests } from "@/db/schema";
 import {
   listSubmittedPaymentRequests,
   readPaymentRequestForm,
@@ -86,6 +86,10 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
       throw new Error("Enter an amount for every item of a payment request.");
     }
 
+    // F-ACC-003 header fields typed on the Create Payment Request form.
+    const payee = isPaymentRequest ? optionalString(input, "payee", 200) : undefined;
+    const formNote = isPaymentRequest ? optionalString(input, "note", 1000) : undefined;
+
     const db = getDb();
     const now = new Date();
     const year = getPhtYear(now);
@@ -151,6 +155,16 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
           created_at: now.toISOString(),
         }))
       );
+      if (payee || formNote) {
+        await tx.insert(paymentRequestForms).values({
+          urgent_request_id: request.id,
+          payee: payee ? payee.toUpperCase() : null,
+          note: formNote ?? null,
+          created_by: user.id,
+          created_at: now.toISOString(),
+          updated_at: now.toISOString(),
+        });
+      }
       return request;
     });
 

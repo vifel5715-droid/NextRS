@@ -1367,49 +1367,39 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
    * and UoM, plus a per-item Amount and computed Total Cost. Saved through
    * the Urgent Request workflow with each item pre-routed as Payment Request.
    */
+  // Laid out like the F-ACC-003 Payment Request form (see PaymentRequestFormFields):
+  // Payee/Department, Date/Date Needed, Particulars with Qty/UoM/Amount,
+  // Total Amount Due, Note, then Prepared/Checked/Approved By. Purpose is kept
+  // because every request list and approval screen is keyed on it.
   const renderPaymentRequestForm = () => (
     <form onSubmit={async (e) => {
       e.preventDefault();
       await submitPaymentRequest();
     }}>
-      <h1 className="h5 mb-3 center">PAYMENT REQUEST: ENTER EACH ITEM&apos;S AMOUNT. THE TOTAL COST IS COMPUTED AUTOMATICALLY.</h1>
+      <h1 className="h5 mb-3">Payment Request — F-ACC-003</h1>
       <div className="row g-3 mb-3">
         <div className="col-12 col-md-6">
-          <label className="form-label">DEPARTMENT</label>
-          <input type="text" className="form-control" value={paymentFormData.department} disabled />
+          <label className="form-label">Payee</label>
+          <input
+            type="text"
+            className="form-control text-uppercase"
+            value={paymentFormData.payee}
+            onChange={(e) => setPaymentFormData({ ...paymentFormData, payee: e.target.value })}
+            maxLength={200}
+          />
         </div>
         <div className="col-12 col-md-6">
-          <label className="form-label">REQUESTED BY</label>
-          {isSecretary ? (
-            <input
-              type="text"
-              className="form-control text-uppercase"
-              value={itemRequesterName}
-              onChange={(e) => {
-                const value = e.target.value;
-                setItemRequesterName(value);
-                setPaymentFormData({ ...paymentFormData, requested_by: formatRequestedBy(value) });
-              }}
-              placeholder="Type the requester's name…"
-            />
-          ) : (
-            <input type="text" className="form-control" value={paymentFormData.requested_by} disabled />
-          )}
+          <label className="form-label">Department</label>
+          <input type="text" className="form-control" value={paymentFormData.department} disabled />
         </div>
       </div>
       <div className="row g-3 mb-3">
         <div className="col-12 col-md-6">
-          <label className="form-label">PURPOSE</label>
-          <textarea
-            className="form-control text-uppercase"
-            value={paymentFormData.purpose}
-            onChange={(e) => setPaymentFormData({ ...paymentFormData, purpose: e.target.value })}
-            rows={3}
-            required
-          />
+          <label className="form-label">Date</label>
+          <input type="date" className="form-control" value={toPhtDateString(new Date().toISOString())} disabled />
         </div>
         <div className="col-12 col-md-6">
-          <label className="form-label">DATE NEEDED</label>
+          <label className="form-label">Date Needed</label>
           <input
             type="date"
             className="form-control"
@@ -1418,15 +1408,27 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
           />
         </div>
       </div>
+      <div className="mb-3">
+        <label className="form-label">Purpose</label>
+        <textarea
+          className="form-control text-uppercase"
+          value={paymentFormData.purpose}
+          onChange={(e) => setPaymentFormData({ ...paymentFormData, purpose: e.target.value })}
+          rows={2}
+          required
+        />
+      </div>
 
+      <label className="form-label">Particulars</label>
       <div className="table-responsive mb-3">
-        <table className="table table-sm">
+        <table className="table table-bordered table-sm align-middle mb-2">
           <thead>
             <tr>
-              <th style={{ width: "45%" }}>Item Description</th>
-              <th style={{ width: "15%" }}>Qty</th>
-              <th style={{ width: "25%" }}>Amount</th>
-              <th></th>
+              <th style={{ width: "50%" }}>Particulars</th>
+              <th style={{ width: "12%" }}>Qty</th>
+              <th style={{ width: "14%" }}>UoM</th>
+              <th style={{ width: "20%" }} className="text-end">Amount</th>
+              <th style={{ width: "4%" }}></th>
             </tr>
           </thead>
           <tbody>
@@ -1453,11 +1455,23 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                   />
                 </td>
                 <td>
+                  <select
+                    className="form-select form-select-sm text-uppercase"
+                    value={item.uom ?? ""}
+                    onChange={(e) => updatePaymentItemRow(index, "uom", e.target.value)}
+                  >
+                    <option value=""></option>
+                    {UOM_OPTIONS.map((uom) => (
+                      <option key={uom} value={uom}>{uom}</option>
+                    ))}
+                  </select>
+                </td>
+                <td>
                   <input
                     type="number"
                     min="0.01"
                     step="0.01"
-                    className="form-control form-control-sm"
+                    className="form-control form-control-sm text-end"
                     value={item.amount}
                     onChange={(e) => updatePaymentItemRow(index, "amount", e.target.value)}
                     placeholder="0.00"
@@ -1479,8 +1493,8 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
           </tbody>
           <tfoot>
             <tr>
-              <td className="text-end fw-bold" colSpan={2}>Total Cost:</td>
-              <td className="fw-bold">₱{paymentTotalCost.toFixed(2)}</td>
+              <td className="text-end fw-bold" colSpan={3}>Total Amount Due:</td>
+              <td className="fw-bold text-end">₱{paymentTotalCost.toFixed(2)}</td>
               <td></td>
             </tr>
           </tfoot>
@@ -1488,6 +1502,46 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={addPaymentItemRow}>
           <i className="bi bi-plus-lg me-1"></i>Add Item
         </button>
+      </div>
+
+      <div className="mb-3">
+        <label className="form-label">Note</label>
+        <textarea
+          className="form-control"
+          rows={3}
+          maxLength={1000}
+          value={paymentFormData.note}
+          onChange={(e) => setPaymentFormData({ ...paymentFormData, note: e.target.value })}
+        />
+      </div>
+
+      <div className="row g-3 mb-4">
+        <div className="col-12 col-md-4">
+          <label className="form-label">Prepared By</label>
+          {isSecretary ? (
+            <input
+              type="text"
+              className="form-control text-uppercase"
+              value={itemRequesterName}
+              onChange={(e) => {
+                const value = e.target.value;
+                setItemRequesterName(value);
+                setPaymentFormData({ ...paymentFormData, requested_by: formatRequestedBy(value) });
+              }}
+              placeholder="Type the requester's name…"
+            />
+          ) : (
+            <input type="text" className="form-control" value={paymentFormData.requested_by} disabled />
+          )}
+        </div>
+        <div className="col-12 col-md-4">
+          <label className="form-label">Checked By</label>
+          <input type="text" className="form-control" disabled />
+        </div>
+        <div className="col-12 col-md-4">
+          <label className="form-label">Approved By</label>
+          <input type="text" className="form-control" disabled />
+        </div>
       </div>
 
       <button type="submit" className="btn btn-primary" disabled={isSubmittingPayment}>

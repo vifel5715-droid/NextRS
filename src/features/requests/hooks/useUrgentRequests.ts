@@ -18,6 +18,7 @@ const emptyUrgentItem: UrgentRequestItem = { item_description: "", quantity: und
 interface PaymentRequestItemInput {
   item_description: string;
   quantity?: number;
+  uom?: string;
   amount: string;
 }
 
@@ -121,12 +122,12 @@ export function useUrgentRequests() {
   // ---- Create Payment Request form — an Urgent Request whose items are
   // priced by the requester, so they're stored already routed as Payment
   // Request (see createUrgentRequestAction). No Remarks or UoM. ----
-  const [paymentFormData, setPaymentFormData] = useState({ department: "", requested_by: "", purpose: "", date_needed: "" });
+  const [paymentFormData, setPaymentFormData] = useState({ department: "", requested_by: "", purpose: "", date_needed: "", payee: "", note: "" });
   const [paymentItems, setPaymentItems] = useState<PaymentRequestItemInput[]>([{ ...emptyPaymentItem }]);
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
   const resetPaymentForm = useCallback(() => {
-    setPaymentFormData({ department: user?.department || "", requested_by: user?.name || "", purpose: "", date_needed: "" });
+    setPaymentFormData({ department: user?.department || "", requested_by: user?.name || "", purpose: "", date_needed: "", payee: "", note: "" });
     setPaymentItems([{ ...emptyPaymentItem }]);
   }, [user?.department, user?.name]);
 
@@ -179,9 +180,13 @@ export function useUrgentRequests() {
         purpose: paymentFormData.purpose.toUpperCase(),
         date_needed: paymentFormData.date_needed || undefined,
         is_payment_request: true,
+        // F-ACC-003 header fields the requester fills in; AP Officer can still edit them.
+        payee: paymentFormData.payee.trim() ? paymentFormData.payee.trim().toUpperCase() : undefined,
+        note: paymentFormData.note.trim() || undefined,
         items: items.map((i) => ({
           item_description: i.item_description.toUpperCase(),
           quantity: i.quantity,
+          uom: i.uom || undefined,
           amount: i.amount,
         })),
       });
