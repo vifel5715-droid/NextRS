@@ -572,7 +572,9 @@ export async function setPaymentRequestStatusAction(requestId: number, value: un
       if (existing.supervisor_status !== "approved") {
         throw new Error("The Manager must approve this payment request before its status can be changed.");
       }
-      if (existing.payment_status === status) throw new Error("The request already has this status.");
+      // Re-submitting "cancelled" is only allowed to add a reason to a cancellation that has none.
+      const addingMissingReason = status === "cancelled" && existing.payment_status === "cancelled" && !existing.payment_status_reason;
+      if (existing.payment_status === status && !addingMissingReason) throw new Error("The request already has this status.");
       const now = new Date().toISOString();
       await tx
         .update(urgentRequests)

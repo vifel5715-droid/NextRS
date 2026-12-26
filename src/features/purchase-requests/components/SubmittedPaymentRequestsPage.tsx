@@ -156,7 +156,8 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   // Cancelling asks for a reason first (modal); other changes ask for a plain confirmation.
   const [cancelTarget, setCancelTarget] = useState<SubmittedPaymentRequest | null>(null);
   const changeStatus = async (row: SubmittedPaymentRequest, next: string, reason?: string) => {
-    if (next === statusOf(row)) return;
+    const addingReason = next === "cancelled" && statusOf(row) === "cancelled" && !row.payment_status_reason;
+    if (next === statusOf(row) && !addingReason) return;
     if (next === "cancelled" && reason === undefined) {
       setCancelTarget(row);
       return;
@@ -301,7 +302,21 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                             <strong>Cancelled</strong>
                             {row.payment_status_changed_by_name ? ` by ${row.payment_status_changed_by_name}` : ""}
                             {row.payment_status_changed_at ? ` on ${formatMilitaryDateTime(row.payment_status_changed_at)}` : ""}
-                            {row.payment_status_reason ? ` — Reason: ${row.payment_status_reason}` : ""}
+                            <div className="mt-1">
+                              <strong>Reason:</strong>{" "}
+                              {row.payment_status_reason ? (
+                                row.payment_status_reason
+                              ) : (
+                                <>
+                                  <span className="text-muted">No reason recorded.</span>
+                                  {isApOfficer && (
+                                    <button type="button" className="btn btn-sm btn-outline-danger py-0 ms-2" onClick={() => setCancelTarget(row)}>
+                                      Add Reason
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           </div>
                         )}
                         {row.source === "urgent" && (

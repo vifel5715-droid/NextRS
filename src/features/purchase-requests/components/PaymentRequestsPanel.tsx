@@ -246,7 +246,10 @@ const PaymentRequestsPanel: React.FC<{
                                 <strong>Cancelled</strong>
                                 {row.payment_status_changed_by_name ? ` by ${row.payment_status_changed_by_name}` : ""}
                                 {row.payment_status_changed_at ? ` on ${formatMilitaryDateTime(row.payment_status_changed_at)}` : ""}
-                                {row.payment_status_reason ? ` — Reason: ${row.payment_status_reason}` : ""}
+                                <div className="mt-1">
+                                  <strong>Reason:</strong>{" "}
+                                  {row.payment_status_reason || <span className="text-muted">No reason recorded.</span>}
+                                </div>
                               </div>
                             )}
                             <UrgentAttachmentLink
