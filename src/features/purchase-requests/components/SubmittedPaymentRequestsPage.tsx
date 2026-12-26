@@ -9,6 +9,8 @@ import { exportToExcel } from "@/lib/utils/exportExcel";
 import { formatMilitaryDateTime } from "@/lib/utils/format";
 import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { useSubmittedPaymentRequests } from "@/features/purchase-requests/hooks/useSubmittedPaymentRequests";
+import PaymentStatusBadge from "@/features/purchase-requests/components/PaymentStatusBadge";
+import { PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/constants/payment-status";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import PaymentRequestFormFields, { type FormFields } from "@/features/requests/components/PaymentRequestFormFields";
 import { urgentRequestAPI, itemRequestAPI } from "@/lib/api";
@@ -77,6 +79,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
         { key: "total_amount_due", label: "Total Amount" },
         { key: "submitted_by_name", label: "Submitted By" },
         { key: "submitted_at", label: "Submitted At" },
+        { key: "payment_status", label: "Status" },
       ],
       filteredRequests.map((row) => ({
         source_label: SOURCE_LABELS[row.source],
@@ -86,6 +89,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
         total_amount_due: row.total_amount_due ? Number(row.total_amount_due).toFixed(2) : "0.00",
         submitted_by_name: row.submitted_by_name || "",
         submitted_at: row.submitted_at ? formatMilitaryDateTime(row.submitted_at) : "",
+        payment_status: row.source === "urgent" ? PAYMENT_STATUS_LABELS[(row.payment_status ?? "pending") as PaymentStatus] ?? "Pending" : "",
       }))
     );
 
@@ -144,6 +148,23 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
       alert("Error saving Payment Request Form: " + getErrorMessage(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // AP Officer sets the payment status (Pending / Received / Cancelled).
+  const [statusSavingId, setStatusSavingId] = useState<number | null>(null);
+  const changeStatus = async (row: SubmittedPaymentRequest, next: string) => {
+    if (next === (row.payment_status ?? "pending")) return;
+    const label = PAYMENT_STATUS_LABELS[next as PaymentStatus] ?? next;
+    if (!window.confirm(`Change the status of ${row.serial} to "${label}"?`)) return;
+    setStatusSavingId(row.request_id);
+    try {
+      await urgentRequestAPI.setPaymentRequestStatus(row.request_id, next);
+      await reload();
+    } catch (error: unknown) {
+      alert("Error updating status: " + getErrorMessage(error));
+    } finally {
+      setStatusSavingId(null);
     }
   };
 
@@ -218,6 +239,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                   <th style={{ padding: "12px 16px", textAlign: "right", color: "#5b21b6", fontWeight: 600 }}>Total Amount</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted By</th>
                   <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Submitted At</th>
+                  <th style={{ padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -258,10 +280,35 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                         <span className="badge bg-warning text-dark">For AP Officer</span>
                       )}
                     </td>
+                    <td
+                      data-label="Status"
+                      style={{ padding: "11px 16px", whiteSpace: "nowrap" }}
+                      onClick={(e) => e.stopPropagation()}
+                      title={row.payment_status_changed_at ? `Changed${row.payment_status_changed_by_name ? ` by ${row.payment_status_changed_by_name}` : ""} on ${formatMilitaryDateTime(row.payment_status_changed_at)}` : undefined}
+                    >
+                      {row.source !== "urgent" ? (
+                        "—"
+                      ) : isApOfficer ? (
+                        // AP Officer only (the server enforces it too); a confirmation precedes every change.
+                        <select
+                          className={`form-select form-select-sm fw-semibold ${row.payment_status === "received" ? "text-success" : row.payment_status === "cancelled" ? "text-danger" : "text-warning"}`}
+                          style={{ minWidth: "130px" }}
+                          value={row.payment_status ?? "pending"}
+                          disabled={statusSavingId === row.request_id}
+                          onChange={(e) => void changeStatus(row, e.target.value)}
+                        >
+                          {PAYMENT_STATUSES.map((status) => (
+                            <option key={status} value={status}>{PAYMENT_STATUS_LABELS[status]}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <PaymentStatusBadge status={row.payment_status} />
+                      )}
+                    </td>
                   </tr>
                   {expanded && (
                     <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
-                      <td colSpan={8} style={{ padding: "16px 24px" }}>
+                      <td colSpan={9} style={{ padding: "16px 24px" }}>
                         {row.source === "urgent" && (
                           <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
                         )}

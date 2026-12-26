@@ -307,6 +307,10 @@ export interface SubmittedPaymentRequest {
   supervisor_status?: string | null;
   /** Filled in by AP Officer once the payee has received the payment. */
   received_by?: string | null;
+  /** Payment processing status set by AP Officer: "pending" | "received" | "cancelled" (null for non-payment rows). */
+  payment_status?: string | null;
+  payment_status_changed_by_name?: string | null;
+  payment_status_changed_at?: string | null;
   /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
   submitted: boolean;
 }

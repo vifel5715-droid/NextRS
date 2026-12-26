@@ -30,6 +30,7 @@ import {
   createUrgentRequestAction,
   getSubmittedUrgentPaymentRequestsAction,
   getPaymentRequestRowsAction,
+  setPaymentRequestStatusAction,
   getUrgentPaymentRequestFormAction,
   reviewUrgentAsStockroomAction,
   saveUrgentPaymentRequestFormAction,
@@ -421,6 +422,8 @@ export const urgentRequestAPI = {
   submitPaymentRequestForm: (requestId: number) => call(submitUrgentPaymentRequestFormAction(requestId)),
   getSubmittedPaymentRequestForms: () => call(getSubmittedUrgentPaymentRequestsAction()),
   getPaymentRequestRows: () => call(getPaymentRequestRowsAction()),
+  // AP Officer only (also enforced server-side).
+  setPaymentRequestStatus: (requestId: number, status: string) => call(setPaymentRequestStatusAction(requestId, { status })),
 };
 
 export const reimbursementRequestAPI = {

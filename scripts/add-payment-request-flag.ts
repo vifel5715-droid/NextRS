@@ -19,6 +19,20 @@ async function main() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   try {
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS is_payment_request BOOLEAN NOT NULL DEFAULT FALSE");
+    // Payment processing status (AP Officer) + its change history.
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending'");
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_changed_by UUID");
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS payment_status_changed_at TEXT");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS payment_request_status_history (
+        id SERIAL PRIMARY KEY,
+        urgent_request_id INTEGER NOT NULL REFERENCES urgent_requests(id) ON DELETE CASCADE,
+        previous_status TEXT NOT NULL,
+        new_status TEXT NOT NULL,
+        changed_by UUID NOT NULL,
+        changed_at TEXT NOT NULL
+      )`);
+    await pool.query("CREATE INDEX IF NOT EXISTS payment_request_status_history_request_idx ON payment_request_status_history (urgent_request_id)");
     // Optional supporting PDF on a payment request.
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_name TEXT");
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_data BYTEA");

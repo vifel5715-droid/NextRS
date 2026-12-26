@@ -1393,6 +1393,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
             value={paymentFormData.payee}
             onChange={(e) => setPaymentFormData({ ...paymentFormData, payee: e.target.value })}
             maxLength={200}
+            required
           />
         </div>
         <div className="col-12 col-md-6">
@@ -1549,7 +1550,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
       </div>
 
       <div className="row g-3 mb-4">
-        <div className="col-12 col-md-4">
+        <div className="col-12 col-md-6">
           <label className="form-label">Prepared By</label>
           {isSecretary ? (
             <input
@@ -1567,11 +1568,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
             <input type="text" className="form-control" value={paymentFormData.requested_by} disabled />
           )}
         </div>
-        <div className="col-12 col-md-4">
-          <label className="form-label">Checked By</label>
-          <input type="text" className="form-control" disabled />
-        </div>
-        <div className="col-12 col-md-4">
+        <div className="col-12 col-md-6">
           <label className="form-label">Approved By</label>
           <input type="text" className="form-control" disabled />
         </div>

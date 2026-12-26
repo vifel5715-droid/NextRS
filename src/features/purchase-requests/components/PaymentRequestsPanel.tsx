@@ -7,6 +7,8 @@ import { exportToExcel } from "@/lib/utils/exportExcel";
 import { formatMilitaryDateTime } from "@/lib/utils/format";
 import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { useRequestsChanged } from "@/hooks/useRequestsChanged";
+import PaymentStatusBadge from "@/features/purchase-requests/components/PaymentStatusBadge";
+import { PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/constants/payment-status";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import PaymentRequestFormFields from "@/features/requests/components/PaymentRequestFormFields";
 import { urgentRequestAPI } from "@/lib/api";
@@ -20,20 +22,21 @@ export type PaymentRequestsView = "approval" | "pending" | "completed";
 /**
  * Where a payment request sits, for the Staff/Manager pages:
  *  - approval:  waiting on the Manager or on AP Officer (form not submitted yet)
- *  - pending:   AP Officer submitted the form, the payee has not received it yet
- *  - completed: AP Officer submitted it and filled in Received By
+ *  - pending:   AP Officer submitted the form; payment status is still Pending
+ *  - completed: AP Officer set the payment status to Received or Cancelled
  */
 export function paymentRequestStage(row: SubmittedPaymentRequest): PaymentRequestsView {
-  if (!row.submitted) return "approval";
-  return row.received_by ? "completed" : "pending";
+  // AP Officer marked it Received or Cancelled: done.
+  if ((row.payment_status ?? "pending") !== "pending") return "completed";
+  return row.submitted ? "pending" : "approval";
 }
 
+// Where the request is in the approval chain (not the payment status).
 function statusOf(row: SubmittedPaymentRequest): { text: string; className: string } {
   if (row.supervisor_status === "rejected") return { text: "Declined (Manager)", className: "bg-danger" };
   if (row.supervisor_status === "pending") return { text: "For Manager Approval", className: "bg-warning text-dark" };
   if (!row.submitted) return { text: "For AP Officer", className: "bg-warning text-dark" };
-  if (!row.received_by) return { text: "Submitted", className: "bg-primary" };
-  return { text: "Received", className: "bg-success" };
+  return { text: "Form Submitted", className: "bg-primary" };
 }
 
 const headStyle = { padding: "12px 16px", textAlign: "left", color: "#5b21b6", fontWeight: 600 } as const;
@@ -135,6 +138,7 @@ const PaymentRequestsPanel: React.FC<{
         { key: "department", label: "Department" },
         { key: "payee", label: "Payee" },
         { key: "total_amount_due", label: "Total Amount" },
+        { key: "approval", label: "Approval" },
         { key: "status", label: "Status" },
         { key: "created_at", label: "Created" },
       ],
@@ -143,7 +147,8 @@ const PaymentRequestsPanel: React.FC<{
         department: row.department || "",
         payee: row.payee || "",
         total_amount_due: Number(row.total_amount_due || 0).toFixed(2),
-        status: statusOf(row).text,
+        approval: statusOf(row).text,
+        status: PAYMENT_STATUS_LABELS[(row.payment_status ?? "pending") as PaymentStatus] ?? "Pending",
         created_at: formatMilitaryDateTime(row.created_at),
       }))
     );
@@ -177,6 +182,7 @@ const PaymentRequestsPanel: React.FC<{
                   <th style={headStyle}>Payee</th>
                   <th style={{ ...headStyle, textAlign: "right" }}>Total Amount</th>
                   <th style={headStyle}>Created</th>
+                  <th style={headStyle}>Approval</th>
                   <th style={headStyle}>Status</th>
                 </tr>
               </thead>
@@ -207,13 +213,16 @@ const PaymentRequestsPanel: React.FC<{
                         <td data-label="Created" style={{ padding: "11px 16px", color: "#6b7280", whiteSpace: "nowrap" }}>
                           {formatMilitaryDateTime(row.created_at)}
                         </td>
-                        <td data-label="Status" style={{ padding: "11px 16px" }}>
+                        <td data-label="Approval" style={{ padding: "11px 16px" }}>
                           <span className={`badge ${status.className}`}>{status.text}</span>
+                        </td>
+                        <td data-label="Status" style={{ padding: "11px 16px" }}>
+                          <PaymentStatusBadge status={row.payment_status} />
                         </td>
                       </tr>
                       {expanded && (
                         <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
-                          <td colSpan={8} style={{ padding: "16px 24px" }}>
+                          <td colSpan={9} style={{ padding: "16px 24px" }}>
                             <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
                             {loadingForm || !form ? (
                               <div className="p-3 text-muted">Loading...</div>

@@ -15,7 +15,8 @@ import {
 } from "@/lib/validation";
 import { getDb } from "@/lib/db";
 import { lockSerialSequence, nextSerial } from "@/server/services/serial-numbers";
-import { paymentRequestForms, urgentRequestItems, urgentRequests } from "@/db/schema";
+import { isPaymentStatus } from "@/constants/payment-status";
+import { paymentRequestForms, paymentRequestStatusHistory, urgentRequestItems, urgentRequests } from "@/db/schema";
 import {
   listSubmittedPaymentRequests,
   readPaymentRequestForm,
@@ -118,6 +119,7 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
 
     // F-ACC-003 header fields typed on the Create Payment Request form.
     const payee = isPaymentRequest ? optionalString(input, "payee", 200) : undefined;
+    if (isPaymentRequest && !payee) throw new Error("Payee is required for a payment request.");
     const formNote = isPaymentRequest ? optionalString(input, "note", 1000) : undefined;
 
     const db = getDb();
@@ -425,6 +427,47 @@ export async function submitUrgentPaymentRequestFormAction(requestId: number): P
     const { department } = await submitPaymentRequestForm("urgent", requestId, user);
     await publishRequestChanged({ type: "urgent", action: "updated", id: requestId, department });
     return (await readPaymentRequestForm("urgent", requestId, user)) as PaymentRequestForm;
+  });
+}
+
+/**
+ * AP Officer only: set a payment request's processing status (Pending /
+ * Received / Cancelled). Works on payment requests the Manager has approved,
+ * records who changed it and when, and keeps a history row. It never touches
+ * the approval stages.
+ */
+export async function setPaymentRequestStatusAction(requestId: number, value: unknown): Promise<ActionResult<void>> {
+  return runAction(async () => {
+    const user = await requireUser();
+    requireRole(user, ["ap_officer"]);
+    requirePermission(user, ["ap_officer_dashboard"]);
+    assertId(requestId, "request ID");
+    const input = asRecord(value);
+    if (!isPaymentStatus(input.status)) throw new Error("Invalid payment status.");
+    const status = input.status;
+
+    const department = await getDb().transaction(async (tx) => {
+      const [existing] = await tx.select().from(urgentRequests).where(eq(urgentRequests.id, requestId)).for("update");
+      if (!existing || !existing.is_payment_request) throw new Error("Payment request not found.");
+      if (existing.supervisor_status !== "approved") {
+        throw new Error("The Manager must approve this payment request before its status can be changed.");
+      }
+      if (existing.payment_status === status) throw new Error("The request already has this status.");
+      const now = new Date().toISOString();
+      await tx
+        .update(urgentRequests)
+        .set({ payment_status: status, payment_status_changed_by: user.id, payment_status_changed_at: now })
+        .where(eq(urgentRequests.id, requestId));
+      await tx.insert(paymentRequestStatusHistory).values({
+        urgent_request_id: requestId,
+        previous_status: existing.payment_status,
+        new_status: status,
+        changed_by: user.id,
+        changed_at: now,
+      });
+      return existing.department;
+    });
+    await publishRequestChanged({ type: "urgent", action: "updated", id: requestId, department });
   });
 }
 

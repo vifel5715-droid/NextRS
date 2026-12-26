@@ -492,6 +492,12 @@ export const urgentRequests = pgTable("urgent_requests", {
   // stockroom_status "not_required" and the request lands on AP Officer's
   // Submitted Payment Request page — no Stockroom or Purchaser step.
   is_payment_request: boolean("is_payment_request").notNull().default(false),
+  // Payment processing status, managed by AP Officer only: "pending" |
+  // "received" | "cancelled". Independent of the approval stages above —
+  // changing it never approves or declines anything.
+  payment_status: text("payment_status").notNull().default("pending"),
+  payment_status_changed_by: uuid("payment_status_changed_by"),
+  payment_status_changed_at: text("payment_status_changed_at"),
   // Optional supporting PDF (max 10 MB) attached to a payment request.
   attachment_name: text("attachment_name"),
   attachment_data: bytea("attachment_data"),
@@ -593,6 +599,18 @@ export const paymentRequestForms = pgTable("payment_request_forms", {
   updated_at: text("updated_at").notNull(),
 }, (table) => [
   index("payment_request_forms_urgent_request_id_idx").on(table.urgent_request_id),
+]);
+
+/** Audit trail of payment_status changes on a payment request. */
+export const paymentRequestStatusHistory = pgTable("payment_request_status_history", {
+  id: serial("id").primaryKey(),
+  urgent_request_id: integer("urgent_request_id").notNull().references(() => urgentRequests.id, { onDelete: "cascade" }),
+  previous_status: text("previous_status").notNull(),
+  new_status: text("new_status").notNull(),
+  changed_by: uuid("changed_by").notNull(),
+  changed_at: text("changed_at").notNull(),
+}, (table) => [
+  index("payment_request_status_history_request_idx").on(table.urgent_request_id),
 ]);
 
 /**

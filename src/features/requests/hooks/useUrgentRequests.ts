@@ -162,6 +162,10 @@ export function useUrgentRequests() {
       alert("Purpose is required.");
       return false;
     }
+    if (!paymentFormData.payee.trim()) {
+      alert("Payee is required.");
+      return false;
+    }
     if (!paymentFormData.date_needed) {
       alert("Date Needed is required.");
       return false;

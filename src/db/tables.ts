@@ -323,6 +323,9 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         stockroom_approved_at TEXT,
         rejection_comment TEXT,
         is_payment_request BOOLEAN NOT NULL DEFAULT FALSE,
+        payment_status TEXT NOT NULL DEFAULT 'pending',
+        payment_status_changed_by UUID,
+        payment_status_changed_at TEXT,
         attachment_name TEXT,
         attachment_data BYTEA,
         attachment_size INTEGER,
@@ -378,6 +381,23 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         updated_at TEXT NOT NULL,
 
         CONSTRAINT fk_payment_request_form_urgent_request
+          FOREIGN KEY (urgent_request_id)
+          REFERENCES urgent_requests(id)
+          ON DELETE CASCADE
+      )`,
+  },
+  {
+    label: "payment_request_status_history",
+    sql: `
+      CREATE TABLE IF NOT EXISTS payment_request_status_history (
+        id SERIAL PRIMARY KEY,
+        urgent_request_id INTEGER NOT NULL,
+        previous_status TEXT NOT NULL,
+        new_status TEXT NOT NULL,
+        changed_by UUID NOT NULL,
+        changed_at TEXT NOT NULL,
+
+        CONSTRAINT fk_payment_status_history_urgent_request
           FOREIGN KEY (urgent_request_id)
           REFERENCES urgent_requests(id)
           ON DELETE CASCADE

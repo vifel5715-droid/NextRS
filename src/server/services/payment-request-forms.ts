@@ -300,6 +300,9 @@ export async function listSubmittedPaymentRequests(
             attachment_size: urgentRequests.attachment_size,
             supervisor_status: urgentRequests.supervisor_status,
             received_by: paymentRequestForms.received_by,
+            payment_status: urgentRequests.payment_status,
+            payment_status_changed_by: urgentRequests.payment_status_changed_by,
+            payment_status_changed_at: urgentRequests.payment_status_changed_at,
           })
           .from(urgentRequests)
           .leftJoin(paymentRequestForms, eq(paymentRequestForms.urgent_request_id, urgentRequests.id))
@@ -328,6 +331,9 @@ export async function listSubmittedPaymentRequests(
             attachment_size: sql<number | null>`null`,
             supervisor_status: sql<string | null>`null`,
             received_by: itemPaymentRequestForms.received_by,
+            payment_status: sql<string | null>`null`,
+            payment_status_changed_by: sql<string | null>`null`,
+            payment_status_changed_at: sql<string | null>`null`,
           })
           .from(itemPaymentRequestForms)
           .innerJoin(itemRequests, eq(itemRequests.id, itemPaymentRequestForms.item_request_id))
@@ -358,7 +364,13 @@ export async function listSubmittedPaymentRequests(
     }
   }
 
-  const submitterIds = [...new Set(visible.map((row) => row.submitted_by).filter((id): id is string => !!id))];
+  const submitterIds = [
+    ...new Set(
+      visible
+        .flatMap((row) => [row.submitted_by, row.payment_status_changed_by])
+        .filter((id): id is string => !!id)
+    ),
+  ];
   const submitters = submitterIds.length
     ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, submitterIds))
     : [];
@@ -379,5 +391,8 @@ export async function listSubmittedPaymentRequests(
     attachment_size: row.attachment_size,
     supervisor_status: row.supervisor_status,
     received_by: row.received_by,
+    payment_status: row.payment_status,
+    payment_status_changed_by_name: row.payment_status_changed_by ? nameById.get(row.payment_status_changed_by) ?? null : null,
+    payment_status_changed_at: row.payment_status_changed_at,
   }));
 }
