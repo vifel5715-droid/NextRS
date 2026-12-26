@@ -36,22 +36,33 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const { startDate, endDate } = useDateRangeContext();
   const [searchQuery, setSearchQuery] = useState("");
 
+  // "For Approval" = Manager-approved, waiting for AP Officer to complete and
+  // submit the form; "Submitted" = the form is done (read-only).
+  const [tab, setTab] = useState<"approval" | "submitted">(canEdit ? "approval" : "submitted");
+
   const requestsInRange = useMemo(
     // Rows still waiting on AP Officer have no submission time yet — date them by creation.
     () => filterByDateRange(requests.map((row) => ({ ...row, listed_at: row.submitted_at ?? row.created_at })), startDate, endDate, "listed_at"),
     [requests, startDate, endDate]
   );
 
+  const forApprovalCount = requestsInRange.filter((row) => !row.submitted).length;
+  const submittedCount = requestsInRange.length - forApprovalCount;
+  const tabRows = useMemo(
+    () => requestsInRange.filter((row) => (tab === "approval" ? !row.submitted : row.submitted)),
+    [requestsInRange, tab]
+  );
+
   const filteredRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return requestsInRange;
-    return requestsInRange.filter((row) =>
+    if (!q) return tabRows;
+    return tabRows.filter((row) =>
       row.serial.toLowerCase().includes(q) ||
       (row.department || "").toLowerCase().includes(q) ||
       (row.payee || "").toLowerCase().includes(q) ||
       (row.submitted_by_name || "").toLowerCase().includes(q)
     );
-  }, [requestsInRange, searchQuery]);
+  }, [tabRows, searchQuery]);
 
   const handleExport = () =>
     exportToExcel(
@@ -144,10 +155,19 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   return (
     <Layout>
       <div className="page-header">
-        <h1 className="page-title">Submitted Payment Request</h1>
+        <h1 className="page-title">Approval Payment Request</h1>
         <p className="page-subtitle">
           {canEdit ? "Payment Request Forms — complete and submit the ones from the Manager; submitted forms are read-only except Received By." : "Every Payment Request Form you've submitted — read only from here on."}
         </p>
+      </div>
+
+      <div className="dash-tabs mb-4">
+        <button className={`dash-tab ${tab === "approval" ? "active" : ""}`} onClick={() => setTab("approval")}>
+          For Approval<span className="dash-tab-badge">{forApprovalCount}</span>
+        </button>
+        <button className={`dash-tab ${tab === "submitted" ? "active" : ""}`} onClick={() => setTab("submitted")}>
+          Submitted<span className="dash-tab-badge">{submittedCount}</span>
+        </button>
       </div>
 
       <ListToolbar
@@ -164,10 +184,10 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
       <div style={{ border: "1px solid #c4b5fd", borderRadius: "10px", overflow: "hidden" }}>
         {loading ? (
           <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>Loading...</div>
-        ) : requestsInRange.length === 0 ? (
+        ) : tabRows.length === 0 ? (
           <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
             <i className="bi bi-file-earmark-text" style={{ fontSize: "2.5rem", display: "block", marginBottom: "12px" }}></i>
-            <p style={{ margin: 0, fontSize: "0.95rem" }}>No submitted Payment Request Forms yet.</p>
+            <p style={{ margin: 0, fontSize: "0.95rem" }}>{tab === "approval" ? "No payment requests waiting for approval." : "No submitted Payment Request Forms yet."}</p>
           </div>
         ) : filteredRequests.length === 0 ? (
           <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>

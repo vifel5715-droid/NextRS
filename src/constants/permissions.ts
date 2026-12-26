@@ -52,7 +52,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   ap_officer_dashboard: "AP Officer Dashboard",
   petty_cash: "Petty Cash",
   users_management: "Users Management",
-  submitted_payment_requests: "Submitted Payment Request",
+  submitted_payment_requests: "Approval Payment Request",
 };
 
 export const isPermissionKey = (value: string): value is PermissionKey =>

@@ -213,7 +213,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose, isDesktop = false }) => {
                 onClick={() => handleItemClick("/purchase-requests/payment-requests")}
               >
                 <span className="sidebar-icon">📨</span>
-                <span style={{ flex: 1 }}>Submitted Payment Request</span>
+                <span style={{ flex: 1 }}>Approval Payment Request</span>
               </button>
             </li>
           )}
