@@ -39,6 +39,8 @@ export const formatStatusLabel = (status?: string | null): string => {
   // stockroom_status never becomes "approved"/"pending" — this reads
   // clearly as "nothing to review" rather than an unstyled raw value.
   if (value === 'not_required') return 'Not Required';
+  // Payment requests, AP Officer tier — mandatory, not yet done.
+  if (value === 'required') return 'Required';
   // Reimbursement ap_status's 4th value — AP Officer confirmed the money
   // was actually disbursed/received, a step beyond the approval itself.
   if (value === 'closed') return 'Closed';
@@ -166,6 +168,7 @@ export const getStatusBadgeClass = (status?: string): string => {
 export const getBsStatusBadgeClass = (status?: string): string => {
   switch (normalize(status)) {
     case 'pending':
+    case 'required':
       return 'bg-warning';
 
     case 'approved':

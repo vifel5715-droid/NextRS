@@ -1,12 +1,13 @@
 "use server";
 
-import { desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import type { ReimbursementRequest, UrgentRequest } from "@/types";
 import { getCurrentUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { isUnscopedRole } from "@/lib/permissions";
 import {
   reimbursementItems,
+  paymentRequestForms,
   reimbursementRequests,
   urgentRequestItems,
   urgentRequests,
@@ -51,9 +52,22 @@ export async function getUrgentRequestsAction(): Promise<UrgentRequest[]> {
   const items = ids.length
     ? await db.select().from(urgentRequestItems).where(inArray(urgentRequestItems.request_id, ids))
     : [];
+  // Payment requests: has AP Officer submitted the F-ACC-003 form yet?
+  const submittedForms = ids.length
+    ? await db
+        .select({
+          urgent_request_id: paymentRequestForms.urgent_request_id,
+          submitted_by: paymentRequestForms.submitted_by,
+          submitted_at: paymentRequestForms.submitted_at,
+        })
+        .from(paymentRequestForms)
+        .where(and(inArray(paymentRequestForms.urgent_request_id, ids), eq(paymentRequestForms.submitted, true)))
+    : [];
+  const formByRequest = new Map(submittedForms.map((form) => [form.urgent_request_id, form]));
   const actorIds = [
     ...new Set(
       [
+        ...submittedForms.map((form) => form.submitted_by),
         ...headers.flatMap((request) => [
           request.created_by,
           request.supervisor_approved_by,
@@ -95,6 +109,11 @@ export async function getUrgentRequestsAction(): Promise<UrgentRequest[]> {
         : undefined,
       supervisor_status: request.supervisor_status as UrgentRequest["supervisor_status"],
       stockroom_status: request.stockroom_status as UrgentRequest["stockroom_status"],
+      payment_form_submitted: formByRequest.has(request.id),
+      payment_form_submitted_by_name: formByRequest.get(request.id)?.submitted_by
+        ? actorsById.get(formByRequest.get(request.id)!.submitted_by!)?.name
+        : undefined,
+      payment_form_submitted_at: formByRequest.get(request.id)?.submitted_at ?? undefined,
       remarks: request.remarks ?? undefined,
       date_needed: request.date_needed ?? undefined,
       supervisor_approved_by: request.supervisor_approved_by ?? undefined,

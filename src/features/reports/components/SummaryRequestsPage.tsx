@@ -6,7 +6,7 @@ import { useDateRangeContext } from "@/components/providers/DateRangeProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { fetchRequestLists } from "@/lib/api";
 import { getVisibleSpecialRequestsAction } from "@/features/requests/actions/special-requests";
-import { urgentStatus, reimbursementStatus } from "@/features/requests/utils/specialRequestStatus";
+import { urgentStatus, reimbursementStatus, urgentSecondTier } from "@/features/requests/utils/specialRequestStatus";
 import { useRequestsChanged } from "@/hooks/useRequestsChanged";
 import { getCompositeStatus, getStatusBadgeClass, isFullyApproved } from "@/lib/utils/status";
 import { filterByDateRange } from "@/lib/utils/dateRange";
@@ -329,10 +329,7 @@ const RequestDetails: React.FC<{ source: SummaryRow["source"] }> = ({ source }) 
           supervisorApprovedByName={r.supervisor_approved_by_name}
           supervisorApprovedByRole={r.supervisor_approved_by_role}
           supervisorApprovedAt={r.supervisor_approved_at}
-          custodianLabel="Stockroom"
-          custodianStatus={r.stockroom_status}
-          custodianApprovedByName={r.stockroom_approved_by_name}
-          custodianApprovedAt={r.stockroom_approved_at}
+          {...urgentSecondTier(r)}
           rejectionComment={r.rejection_comment}
         />
       </>

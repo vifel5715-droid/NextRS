@@ -44,3 +44,23 @@ export const reimbursementStatus = (row: ReimbursementRequest) => ({
       ? `Approved (${supervisorStageLabel(row.supervisor_approved_by_role)})`
       : "Pending",
 });
+
+/**
+ * Second approval tier shown on an urgent request. Payment requests skip
+ * Stockroom (Manager -> AP Officer), so the tier is the AP Officer: Required
+ * until AP completes and submits the F-ACC-003 form. Spread onto ApprovalStatusPanel.
+ */
+export const urgentSecondTier = (row: UrgentRequest) =>
+  row.is_payment_request
+    ? {
+        custodianLabel: "AP Officer",
+        custodianStatus: row.payment_form_submitted ? "approved" : "required",
+        custodianApprovedByName: row.payment_form_submitted_by_name,
+        custodianApprovedAt: row.payment_form_submitted_at,
+      }
+    : {
+        custodianLabel: "Stockroom",
+        custodianStatus: row.stockroom_status,
+        custodianApprovedByName: row.stockroom_approved_by_name,
+        custodianApprovedAt: row.stockroom_approved_at,
+      };

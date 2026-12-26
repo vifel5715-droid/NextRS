@@ -334,6 +334,10 @@ export interface UrgentRequest {
   stockroom_status: "pending" | "approved" | "rejected" | "not_required";
   /** Created via "Create Payment Request": Manager -> AP Officer, no Stockroom/Purchaser. */
   is_payment_request?: boolean;
+  /** Payment requests only: AP Officer has completed and submitted the F-ACC-003 form. */
+  payment_form_submitted?: boolean;
+  payment_form_submitted_by_name?: string;
+  payment_form_submitted_at?: string;
   stockroom_approved_by?: string;
   /** Resolved display name for the "Noted by:" stamp. */
   stockroom_approved_by_name?: string;

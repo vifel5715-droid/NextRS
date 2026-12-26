@@ -1,4 +1,5 @@
 import React from "react";
+import { urgentSecondTier } from "@/features/requests/utils/specialRequestStatus";
 import { useSearchParams } from "@/lib/next-router";
 import Layout from "@/components/layout/Layout";
 import Modal from "@/components/dialogs/Modal";
@@ -1735,10 +1736,7 @@ const CustodianDashboard: React.FC<CustodianDashboardProps> = ({ approvalView = 
                               supervisorStatus={row.supervisor_status}
                               supervisorApprovedByName={row.supervisor_approved_by_name}
                               supervisorApprovedAt={row.supervisor_approved_at}
-                              custodianLabel="Stockroom"
-                              custodianStatus={row.stockroom_status}
-                              custodianApprovedByName={row.stockroom_approved_by_name}
-                              custodianApprovedAt={row.stockroom_approved_at}
+                              {...urgentSecondTier(row)}
                               rejectionComment={row.rejection_comment}
                             />
 

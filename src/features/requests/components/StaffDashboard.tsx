@@ -35,7 +35,7 @@ import DateRangeFilter from "@/components/forms/DateRangeFilter";
 import ListToolbar from "@/components/tables/ListToolbar";
 import { exportToExcel } from "@/lib/utils/exportExcel";
 import type { RequestDetail, ItemRow } from "@/types";
-import { urgentStatus, reimbursementStatus } from "@/features/requests/utils/specialRequestStatus";
+import { urgentStatus, reimbursementStatus, urgentSecondTier } from "@/features/requests/utils/specialRequestStatus";
 import styles from "@/styles/Dashboard.module.css";
 import { formatPhtDate, toPhtDateString } from "@/lib/utils/timezone";
 
@@ -2021,10 +2021,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                               supervisorStatus={row.supervisor_status}
                               supervisorApprovedByName={row.supervisor_approved_by_name}
                               supervisorApprovedAt={row.supervisor_approved_at}
-                              custodianLabel="Stockroom"
-                              custodianStatus={row.stockroom_status}
-                              custodianApprovedByName={row.stockroom_approved_by_name}
-                              custodianApprovedAt={row.stockroom_approved_at}
+                              {...urgentSecondTier(row)}
                               rejectionComment={row.rejection_comment}
                             />
 
