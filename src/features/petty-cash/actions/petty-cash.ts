@@ -301,8 +301,8 @@ export async function setPettyCashRrNumberAction(id: number, value: unknown): Pr
     const user = await requireUser();
     requirePermission(user, ["petty_cash"]);
     assertId(id, "transaction ID");
-    if (!canConfirmDelivery(user)) throw new ForbiddenError("Only a Custodian can enter the RR No.");
-    const rrNumber = (optionalString(asRecord(value), "rr_number", 100, "RR No.") ?? "").toUpperCase();
+    if (!canConfirmDelivery(user)) throw new ForbiddenError("Only a Custodian can enter the GRPO Series");
+    const rrNumber = (optionalString(asRecord(value), "rr_number", 100, "GRPO Series") ?? "").toUpperCase();
 
     const changed = await getDb().transaction(async (tx) => {
       const [row] = await tx.select().from(pettyCashTransactions).where(eq(pettyCashTransactions.id, id)).for("update");
@@ -313,7 +313,7 @@ export async function setPettyCashRrNumberAction(id: number, value: unknown): Pr
         .update(pettyCashTransactions)
         .set({ rr_number: rrNumber || null, updated_at: new Date().toISOString() })
         .where(eq(pettyCashTransactions.id, id));
-      await logPettyCash(tx, user, row, "RR No. updated", [["RR No.", before, rrNumber]]);
+      await logPettyCash(tx, user, row, "GRPO Series updated", [["GRPO Series", before, rrNumber]]);
       return true;
     });
     if (changed) await publishRequestChanged({ type: "petty_cash", action: "updated", id, department: null });

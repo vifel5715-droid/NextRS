@@ -52,8 +52,8 @@ const RrNumberInput: React.FC<{ row: PettyCashTransaction; onSave: (row: PettyCa
       className="form-control form-control-sm text-uppercase"
       style={{ width: "140px" }}
       maxLength={100}
-      placeholder="RR No."
-      aria-label={`RR No. for ${row.serial}`}
+      placeholder="GRPO Series"
+      aria-label={`GRPO Series for ${row.serial}`}
       value={draft}
       disabled={busy}
       onChange={(e) => setDraft(e.target.value)}
@@ -291,7 +291,7 @@ const PettyCashPage: React.FC<{ view?: CashPurchaseView }> = ({ view = "pending"
       await afterChange();
       return true;
     } catch (error: unknown) {
-      alert("Error saving RR No.: " + getErrorMessage(error));
+      alert("Error saving GRPO Series: " + getErrorMessage(error));
       return false;
     }
   };
@@ -383,7 +383,7 @@ const PettyCashPage: React.FC<{ view?: CashPurchaseView }> = ({ view = "pending"
                   <th style={thStyle}>Name of Receiver</th>
                   <th style={thStyle}>Cash Status</th>
                   <th style={thStyle}>Item Status</th>
-                  <th style={thStyle}>RR No.</th>
+                  <th style={thStyle}>GRPO Series</th>
                   {isDeliveredView && (
                     <>
                       <th style={thStyle}>Delivered</th>
