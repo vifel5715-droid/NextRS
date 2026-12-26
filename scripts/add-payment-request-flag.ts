@@ -4,7 +4,7 @@
  * Payment requests created through "Create Payment Request" now follow
  * Requestor -> Manager -> AP Officer, with no Stockroom or Purchaser step.
  * They are marked by urgent_requests.is_payment_request. This script:
- *   1. adds the column (idempotent);
+ *   1. adds the columns (is_payment_request, forms.received_by; idempotent);
  *   2. flags existing requests that can only have come from that form — still
  *      waiting on Stockroom, with every item already priced and routed as a
  *      payment_request (a Purchaser can only route items after Stockroom);
@@ -19,6 +19,9 @@ async function main() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   try {
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS is_payment_request BOOLEAN NOT NULL DEFAULT FALSE");
+    // "Received by" signatory on the F-ACC-003 forms (AP Officer fills it in).
+    await pool.query("ALTER TABLE payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT");
+    await pool.query("ALTER TABLE item_payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT");
 
     const flagged = await pool.query(
       `UPDATE urgent_requests r

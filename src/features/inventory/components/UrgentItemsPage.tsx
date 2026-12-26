@@ -478,7 +478,7 @@ const UrgentItemsPage: React.FC = () => {
             requestSerial={rows.find((r) => r.request_id === paymentRequestFormRequestId)?.serial ?? ""}
             saving={savingPaymentRequestForm}
             submitting={submittingPaymentRequestForm}
-            canEditAfterSubmit={canEditPaymentRequestFormAfterSubmit}
+            canEditReceivedBy={canEditPaymentRequestFormAfterSubmit}
             onClose={closePaymentRequestForm}
             onSave={(fields) => {
               if (paymentRequestFormRequestId !== null) savePaymentRequestFormFields(paymentRequestFormRequestId, fields);

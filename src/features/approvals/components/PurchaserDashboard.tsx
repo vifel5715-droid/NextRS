@@ -421,7 +421,7 @@ const PurchaserDashboard: React.FC = () => {
             requestSerial={approvedRequests.find((r) => r.id === paymentRequestFormRequestId)?.serial ?? ""}
             saving={savingPaymentRequestForm}
             submitting={submittingPaymentRequestForm}
-            canEditAfterSubmit={canEditPaymentRequestFormAfterSubmit}
+            canEditReceivedBy={canEditPaymentRequestFormAfterSubmit}
             onClose={closePaymentRequestForm}
             onSave={(fields) => {
               if (paymentRequestFormRequestId !== null) {

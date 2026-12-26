@@ -67,6 +67,8 @@ const COLUMN_STATEMENTS = [
   "ALTER TABLE roles ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT FALSE",
   "ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS can_edit BOOLEAN NOT NULL DEFAULT FALSE",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS date_needed TEXT",
+  "ALTER TABLE payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT",
+  "ALTER TABLE item_payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS is_payment_request BOOLEAN NOT NULL DEFAULT FALSE",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS supervisor_status TEXT NOT NULL DEFAULT 'pending'",
   "ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS supervisor_approved_by UUID",

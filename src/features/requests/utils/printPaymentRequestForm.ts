@@ -209,14 +209,14 @@ export const printPaymentRequestForm = (form: PaymentRequestFormLike, requestSer
                   </td>
                   <td class="sign-col">
                     <div class="sign-box">
-                      <div class="sign-name">${escapeHTML(form.checked_by) || '&nbsp;'}</div>
-                      <div class="sign-label">CHECKED BY</div>
+                      <div class="sign-name">${escapeHTML(form.approved_by) || '&nbsp;'}</div>
+                      <div class="sign-label">APPROVED BY</div>
                     </div>
                   </td>
                   <td class="sign-col">
                     <div class="sign-box">
-                      <div class="sign-name">${escapeHTML(form.approved_by) || '&nbsp;'}</div>
-                      <div class="sign-label">APPROVED BY</div>
+                      <div class="sign-name">${escapeHTML(form.received_by) || '&nbsp;'}</div>
+                      <div class="sign-label">RECEIVED BY</div>
                     </div>
                   </td>
                 </tr>

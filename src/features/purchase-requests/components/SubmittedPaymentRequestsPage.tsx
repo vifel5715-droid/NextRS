@@ -146,7 +146,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
       <div className="page-header">
         <h1 className="page-title">Submitted Payment Request</h1>
         <p className="page-subtitle">
-          {canEdit ? "Every submitted F-ACC-003 form — open one to edit it." : "Every Payment Request Form you've submitted — read only from here on."}
+          {canEdit ? "Payment Request Forms — complete and submit the ones from the Manager; submitted forms are read-only except Received By." : "Every Payment Request Form you've submitted — read only from here on."}
         </p>
       </div>
 
@@ -223,8 +223,8 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                     </td>
                     <td data-label="" style={{ padding: "11px 16px" }}>
                       <button className="btn btn-sm btn-outline-primary" onClick={() => openForm(row)}>
-                        <i className={`bi ${canEdit ? "bi-pencil-square" : "bi-eye"} me-1`}></i>
-                        {canEdit ? "Edit" : "View"}
+                        <i className={`bi ${canEdit && !row.submitted ? "bi-pencil-square" : "bi-eye"} me-1`}></i>
+                        {canEdit && !row.submitted ? "Edit" : "Open"}
                       </button>
                     </td>
                   </tr>
@@ -245,7 +245,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
             requestSerial={openRow?.serial ?? ""}
             saving={saving}
             submitting={submitting}
-            canEditAfterSubmit={canEdit}
+            canEditReceivedBy={canEdit}
             onClose={closeForm}
             onSave={saveForm}
             onSubmit={canEdit && openRow?.source === "urgent" ? submitForm : undefined}

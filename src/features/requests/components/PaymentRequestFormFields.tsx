@@ -8,8 +8,8 @@ export type FormFields = {
   date_needed: string;
   note: string;
   prepared_by: string;
-  checked_by: string;
   approved_by: string;
+  received_by: string;
   total_amount_due: string;
 };
 
@@ -26,12 +26,14 @@ export interface PaymentRequestFormLike {
   date_needed?: string | null;
   note?: string | null;
   prepared_by?: string | null;
-  checked_by?: string | null;
+  /** The Manager who approved the request (read-only). */
   approved_by?: string | null;
+  /** Filled in by AP Officer only. */
+  received_by?: string | null;
   particulars: Array<{ id: number; description: string; quantity: number | null; uom: string | null; amount: string | null }>;
   total_amount_due: string;
   /** "Submitted Payment Request" — once true, editing is locked to whoever
-   * `canEdit` says may still touch it (AP Officer et al). */
+   * read-only for everyone (AP Officer can still fill in "Received by"). */
   submitted?: boolean;
   submitted_by_name?: string | null;
   submitted_at?: string | null;
@@ -60,11 +62,9 @@ const PaymentRequestFormFields: React.FC<{
    * to submit, only save/edit. */
   onSubmit?: () => void;
   submitting?: boolean;
-  /** Whether the current viewer may still edit this form once submitted —
-   * true for AP Officer et al, false for the Purchaser who submitted it.
-   * Irrelevant (no lock at all) while the form isn't submitted yet. */
-  canEditAfterSubmit?: boolean;
-}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditAfterSubmit = false }) => {
+  /** Whether the viewer is AP Officer (or admin) — the only one who may fill in "Received by", before or after submission. */
+  canEditReceivedBy?: boolean;
+}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditReceivedBy = false }) => {
   const [fields, setFields] = useState<FormFields>({
     payee: form.payee || "",
     department: form.department || "",
@@ -72,12 +72,14 @@ const PaymentRequestFormFields: React.FC<{
     date_needed: form.date_needed || "",
     note: form.note || "",
     prepared_by: form.prepared_by || "",
-    checked_by: form.checked_by || "",
     approved_by: form.approved_by || "",
+    received_by: form.received_by || "",
     total_amount_due: form.total_amount_due,
   });
 
-  const readOnly = !!form.submitted && !canEditAfterSubmit;
+  // A submitted form is read-only for everyone (AP Officer included); only
+  // "Received by" stays editable, and only for AP Officer.
+  const readOnly = !!form.submitted;
 
   return (
     <div>
@@ -87,7 +89,7 @@ const PaymentRequestFormFields: React.FC<{
           <span>
             Submitted{form.submitted_by_name ? ` by ${form.submitted_by_name}` : ""}
             {form.submitted_at ? ` on ${formatPhtDateTime(form.submitted_at, "", true)}` : ""}.
-            {readOnly ? " This form can no longer be edited — only AP Officer can." : " You can still edit this submitted form."}
+            {canEditReceivedBy ? " This form is read-only — you can still fill in Received by." : " This form can no longer be edited."}
           </span>
         </div>
       )}
@@ -163,22 +165,24 @@ const PaymentRequestFormFields: React.FC<{
       <div className="row g-3 mb-3">
         <div className="col-4">
           <label className="form-label">Prepared By</label>
-          {/* Always the Purchaser who filled out this form — not manually
-              editable, see getPaymentRequestForm's own default. */}
+          {/* Always the requester who filled out this form — not manually editable. */}
           <input disabled className="form-control" value={fields.prepared_by} readOnly />
         </div>
         <div className="col-4">
-          <label className="form-label">Checked By</label>
-          {/* Always the Stockroom/Custodian reviewer who approved this
-              request — not manually editable, see getPaymentRequestForm's
-              own default. */}
-          <input disabled className="form-control" value={fields.checked_by} readOnly />
+          <label className="form-label">Approved By</label>
+          {/* The Manager who approved this request — filled in automatically. */}
+          <input disabled className="form-control" value={fields.approved_by} readOnly />
         </div>
         <div className="col-4">
-          <label className="form-label">Approved By</label>
-          {/* Defaults to the Supervisor/Manager who approved this request,
-              but stays editable — the only one of the three that is. */}
-          <input disabled={readOnly} className="form-control" value={fields.approved_by} onChange={(e) => setFields({ ...fields, approved_by: e.target.value })} />
+          <label className="form-label">Received By</label>
+          {/* Only AP Officer can edit this, even after the form is submitted. */}
+          <input
+            disabled={!canEditReceivedBy}
+            className="form-control"
+            style={{ textTransform: "uppercase" }}
+            value={fields.received_by}
+            onChange={(e) => setFields({ ...fields, received_by: e.target.value })}
+          />
         </div>
       </div>
 
@@ -193,7 +197,7 @@ const PaymentRequestFormFields: React.FC<{
           <i className="bi bi-printer me-1"></i>Print
         </button>
         <button className="btn btn-secondary" onClick={onClose}>Close</button>
-        {!readOnly && (
+        {(!readOnly || canEditReceivedBy) && (
           <button className="btn btn-primary" disabled={saving} onClick={() => onSave(fields)}>
             {saving ? "Saving..." : "Save"}
           </button>

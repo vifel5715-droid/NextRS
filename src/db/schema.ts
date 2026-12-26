@@ -569,6 +569,8 @@ export const paymentRequestForms = pgTable("payment_request_forms", {
   prepared_by: text("prepared_by"),
   checked_by: text("checked_by"),
   approved_by: text("approved_by"),
+  // Only AP Officer fills this in (also after submission).
+  received_by: text("received_by"),
   // Manual override for the Particulars table's computed sum — null means
   // "use the computed total" (getPaymentRequestForm's default). Lets the
   // Purchaser adjust the figure actually printed on the form (e.g. rounding,
@@ -609,6 +611,8 @@ export const itemPaymentRequestForms = pgTable("item_payment_request_forms", {
   prepared_by: text("prepared_by"),
   checked_by: text("checked_by"),
   approved_by: text("approved_by"),
+  // Only AP Officer fills this in (also after submission).
+  received_by: text("received_by"),
   // See paymentRequestForms.total_amount_due's ARCH note — same override
   // convention for the IRS workflow's copy of this form.
   total_amount_due: numeric("total_amount_due", { precision: 12, scale: 2 }),

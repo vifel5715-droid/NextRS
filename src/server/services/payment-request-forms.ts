@@ -30,7 +30,9 @@ import {
  */
 export type FormSource = "urgent" | "item";
 
-const HEADER_FIELDS = ["payee", "department", "date", "date_needed", "note", "prepared_by", "checked_by", "approved_by"] as const;
+// approved_by is derived (the Manager who approved the request) and checked_by
+// is no longer part of the form, so neither is accepted from the client.
+const HEADER_FIELDS = ["payee", "department", "date", "date_needed", "note", "prepared_by", "received_by"] as const;
 const HEADER_LIMITS: Record<(typeof HEADER_FIELDS)[number], number> = {
   payee: 200,
   department: 100,
@@ -38,12 +40,11 @@ const HEADER_LIMITS: Record<(typeof HEADER_FIELDS)[number], number> = {
   date_needed: 20,
   note: 1000,
   prepared_by: 200,
-  checked_by: 200,
-  approved_by: 200,
+  received_by: 200,
 };
 
-/** Who can edit a form after it has been submitted. */
-export const canEditSubmittedForm = (user: AuthorizedUser) =>
+/** Only AP Officer (and admin) may fill in "Received by" — also after submission. */
+export const canEditReceivedBy = (user: AuthorizedUser) =>
   user.roleKey === "admin" || hasAnyPermission(user, ["ap_officer_dashboard"]);
 
 interface ParentInfo {
@@ -51,6 +52,8 @@ interface ParentInfo {
   created_at: string;
   requested_by: string | null;
   date_needed: string | null;
+  /** Supervisor/Manager who approved the request — printed as "Approved by". */
+  approved_by_id: string | null;
   /** Urgent Requests become payable once Stockroom has cleared them — or, for payment requests, once the Manager has approved them. */
   payable: boolean;
 }
@@ -65,6 +68,7 @@ async function loadParent(source: FormSource, requestId: number): Promise<Parent
       created_at: request.created_at,
       requested_by: request.requested_by,
       date_needed: request.date_needed,
+      approved_by_id: request.supervisor_approved_by,
       payable:
         request.stockroom_status === "approved" ||
         request.stockroom_status === "not_required" ||
@@ -78,6 +82,7 @@ async function loadParent(source: FormSource, requestId: number): Promise<Parent
     created_at: request.created_at,
     requested_by: request.requested_by,
     date_needed: null,
+    approved_by_id: request.supervisor_approved_by ?? null,
     payable: true,
   };
 }
@@ -141,6 +146,12 @@ export async function readPaymentRequestForm(
     submittedByName = submitter?.name ?? null;
   }
 
+  let approverName: string | null = null;
+  if (parent.approved_by_id) {
+    const [approver] = await getDb().select({ name: users.name }).from(users).where(eq(users.id, parent.approved_by_id)).limit(1);
+    approverName = approver?.name ?? null;
+  }
+
   const common = {
     payee: form?.payee ?? null,
     department: form?.department ?? parent.department,
@@ -148,8 +159,8 @@ export async function readPaymentRequestForm(
     date_needed: form?.date_needed ?? parent.date_needed ?? earliestDateNeeded,
     note: form?.note ?? null,
     prepared_by: form?.prepared_by ?? parent.requested_by ?? null,
-    checked_by: form?.checked_by ?? null,
-    approved_by: form?.approved_by ?? null,
+    approved_by: approverName,
+    received_by: form?.received_by ?? null,
     particulars: particulars.map(({ date_needed: _dateNeeded, ...item }) => item),
     total_amount_due: form?.total_amount_due ?? computedTotal.toFixed(2),
     submitted: form?.submitted ?? false,
@@ -188,6 +199,8 @@ export async function savePaymentRequestForm(
   requireDepartmentAccess(user, parent.department);
   if (!parent.payable) throw new Error("Only Stockroom-approved requests can have a Payment Request Form.");
   const { fields, totalAmountDue } = parseHeaderFields(value);
+  // Only AP Officer may touch "Received by"; nobody else's save can set it.
+  if (!canEditReceivedBy(user)) delete fields.received_by;
   const now = new Date().toISOString();
   const db = getDb();
 
@@ -195,14 +208,18 @@ export async function savePaymentRequestForm(
     const table = source === "urgent" ? paymentRequestForms : itemPaymentRequestForms;
     const key = source === "urgent" ? paymentRequestForms.urgent_request_id : itemPaymentRequestForms.item_request_id;
     const [existing] = await tx.select().from(table).where(eq(key, requestId)).for("update");
-    if (existing?.submitted && !canEditSubmittedForm(user)) {
-      throw new Error("This Payment Request has already been submitted — only AP Officer can edit it now.");
+    // A submitted form is read-only for everyone; the one exception is
+    // "Received by", which AP Officer fills in after the fact.
+    if (existing?.submitted && fields.received_by === undefined) {
+      throw new Error("This Payment Request has already been submitted and can no longer be edited.");
     }
-    const values = {
-      ...fields,
-      ...(totalAmountDue !== undefined ? { total_amount_due: totalAmountDue } : {}),
-      updated_at: now,
-    };
+    const values = existing?.submitted
+      ? { received_by: fields.received_by, updated_at: now }
+      : {
+          ...fields,
+          ...(totalAmountDue !== undefined ? { total_amount_due: totalAmountDue } : {}),
+          updated_at: now,
+        };
     if (existing) {
       await tx.update(table).set(values).where(eq(key, requestId));
     } else if (source === "urgent") {

@@ -396,7 +396,7 @@ export function useUrgentRequests() {
 
   const savePaymentRequestFormFields = useCallback(async (
     requestId: number,
-    fields: Partial<Pick<PaymentRequestForm, "payee" | "department" | "date" | "date_needed" | "note" | "prepared_by" | "checked_by" | "approved_by">> & { total_amount_due?: number }
+    fields: Partial<Pick<PaymentRequestForm, "payee" | "department" | "date" | "date_needed" | "note" | "prepared_by" | "received_by">> & { total_amount_due?: number }
   ): Promise<boolean> => {
     setSavingPaymentRequestForm(true);
     try {

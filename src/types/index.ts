@@ -245,8 +245,10 @@ export interface PaymentRequestForm {
   date_needed?: string | null;
   note?: string | null;
   prepared_by?: string | null;
-  checked_by?: string | null;
+  /** The Manager who approved the request — derived, not editable. */
   approved_by?: string | null;
+  /** Filled in by AP Officer only. */
+  received_by?: string | null;
   particulars: Array<{ id: number; description: string; quantity: number | null; uom: string | null; amount: string | null }>;
   total_amount_due: string;
   /** "Submitted Payment Request" — once true, the Purchaser can no longer
@@ -271,8 +273,10 @@ export interface ItemPaymentRequestForm {
   date_needed?: string | null;
   note?: string | null;
   prepared_by?: string | null;
-  checked_by?: string | null;
+  /** The Manager who approved the request — derived, not editable. */
   approved_by?: string | null;
+  /** Filled in by AP Officer only. */
+  received_by?: string | null;
   particulars: Array<{ id: number; description: string; quantity: number | null; uom: string | null; amount: string | null }>;
   total_amount_due: string;
   /** "Submitted Payment Request" — see PaymentRequestForm's ARCH note. */
