@@ -44,7 +44,7 @@ const APOfficerDashboard: React.FC = () => {
 
   const [declineTarget, setDeclineTarget] = useState<number | null>(null);
 
-  const approvedRequests = reimbursementRequests.filter((r) => r.purchaser_status === "approved");
+  const approvedRequests = reimbursementRequests.filter((r) => r.supervisor_status === "approved");
 
   // Search + Date Range — same shared toolbar pattern as every other list
   // page (see DateRangeFilter's ARCH note: the date range is app-wide, tied
@@ -204,14 +204,11 @@ const APOfficerDashboard: React.FC = () => {
                           </table>
 
                           <ApprovalStatusPanel
-                            supervisorLabel="Supervisor And Manager"
+                            supervisorLabel="Manager"
                             supervisorStatus={row.supervisor_status}
                             supervisorApprovedByName={row.supervisor_approved_by_name}
                             supervisorApprovedAt={row.supervisor_approved_at}
-                            custodianLabel="Purchaser"
-                            custodianStatus={row.purchaser_status}
-                            custodianApprovedByName={row.purchaser_approved_by_name}
-                            custodianApprovedAt={row.purchaser_approved_at}
+                            hideCustodian
                             thirdLabel="AP Officer"
                             thirdStatus={row.ap_status}
                             thirdApprovedByName={row.ap_approved_by_name}

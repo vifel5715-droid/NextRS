@@ -42,7 +42,6 @@ import {
   closeReimbursementAction,
   replaceReimbursementAttachmentAction,
   reviewReimbursementAsAPOfficerAction,
-  reviewReimbursementAsPurchaserAction,
 } from "@/features/requests/actions/reimbursement-mutations";
 import {
   createPettyCashTransactionAction,
@@ -424,8 +423,6 @@ export const reimbursementRequestAPI = {
   // Supplier and each item's Amount are sent up front — there's no later
   // Purchaser classification step for this workflow.
   create: (formData: FormData) => call(createReimbursementRequestAction(formData)),
-  reviewAsPurchaser: (id: number, data: { decision: "approved" | "rejected"; rejection_comment?: string }) =>
-    call(reviewReimbursementAsPurchaserAction(id, data)),
   reviewAsAPOfficer: (id: number, data: { decision: "approved" | "rejected"; rejection_comment?: string }) =>
     call(reviewReimbursementAsAPOfficerAction(id, data)),
   // AP Officer only, only once ap_status is "approved" — marks the money as

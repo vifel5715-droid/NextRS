@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
   agentRules: false,
+  // Dev only: lets the HMR WebSocket (and other /_next dev endpoints) accept
+  // requests whose Origin is this machine's LAN address. Without it Next.js
+  // rejects the upgrade with a bare "Unauthorized" instead of HTTP 101.
+  allowedDevOrigins: ["192.168.0.224"],
   experimental: {
     serverActions: {
       bodySizeLimit: "12mb",

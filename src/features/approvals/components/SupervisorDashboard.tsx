@@ -862,14 +862,11 @@ const SupervisorDashboard: React.FC = () => {
                             </table>
 
                             <ApprovalStatusPanel
-                              supervisorLabel="Supervisor And Manager"
+                              supervisorLabel="Manager"
                               supervisorStatus={row.supervisor_status}
                               supervisorApprovedByName={row.supervisor_approved_by_name}
                               supervisorApprovedAt={row.supervisor_approved_at}
-                              custodianLabel="Purchaser"
-                              custodianStatus={row.purchaser_status}
-                              custodianApprovedByName={row.purchaser_approved_by_name}
-                              custodianApprovedAt={row.purchaser_approved_at}
+                              hideCustodian
                               thirdLabel="AP Officer"
                               thirdStatus={row.ap_status}
                               thirdApprovedByName={row.ap_approved_by_name}

@@ -3,11 +3,12 @@ import { canReviewAtSupervisorStage, needsManagerOnlyItemCheck } from "@/server/
 const REVIEWER_ID = "reviewer";
 const OTHER_ID = "creator";
 
-function decide(reviewerRole: string, opts: { self?: boolean; creatorRole?: string | null; managerOnly?: boolean } = {}) {
+function decide(reviewerRole: string, opts: { self?: boolean; creatorRole?: string | null; managerOnly?: boolean; requestType?: string } = {}) {
   return canReviewAtSupervisorStage({
     reviewer: { id: REVIEWER_ID, roleKey: reviewerRole },
     creator: { id: opts.self ? REVIEWER_ID : OTHER_ID, roleKey: opts.creatorRole === undefined ? "staff" : opts.creatorRole },
     containsManagerOnlyItem: opts.managerOnly ?? false,
+    requestType: opts.requestType,
   });
 }
 
@@ -59,6 +60,23 @@ describe("Supervisor/Manager-stage approval policy", () => {
 
   it("a request whose creator no longer exists is treated like a staff request", () => {
     expect(decide("supervisor", { creatorRole: null })).toEqual({ allowed: true });
+  });
+
+  describe("payment (reimbursement) requests", () => {
+    it("a supervisor cannot review them", () => {
+      expect(decide("supervisor", { requestType: "reimbursement" })).toEqual({
+        allowed: false,
+        reason: "Only a manager can approve payment requests.",
+      });
+    });
+
+    it.each(["manager", "operations_manager", "admin"])("%s can review them", (role) => {
+      expect(decide(role, { requestType: "reimbursement" })).toEqual({ allowed: true });
+    });
+
+    it("a supervisor can still review other request types", () => {
+      expect(decide("supervisor", { requestType: "urgent" })).toEqual({ allowed: true });
+    });
   });
 
   it("only supervisors need the manager-only item lookup", () => {

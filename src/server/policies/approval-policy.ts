@@ -15,6 +15,9 @@ import type { PolicyDecision } from "@/lib/permissions";
  *     reviewer (manager, operations_manager or admin).
  *  4. Item requests containing a MANAGER_ONLY catalog item need a
  *     manager-tier reviewer.
+ *  5. Reimbursement (payment) requests are routed exclusively to a
+ *     manager-tier reviewer; supervisors never review them. Approval goes
+ *     straight to the AP Officer (there is no Purchaser stage).
  */
 export const SUPERVISOR_STAGE_ROLES: readonly string[] = ["supervisor", "manager", "operations_manager", "admin"];
 export const MANAGER_TIER_ROLES: readonly string[] = ["manager", "operations_manager", "admin"];
@@ -24,10 +27,12 @@ export interface SupervisorStageContext {
   reviewer: { id: string; roleKey: string };
   creator: { id: string; roleKey: string | null };
   containsManagerOnlyItem: boolean;
+  /** "item" | "service" | "urgent" | "reimbursement" — omitted means a plain item-style check. */
+  requestType?: string;
 }
 
 export function canReviewAtSupervisorStage(context: SupervisorStageContext): PolicyDecision {
-  const { reviewer, creator, containsManagerOnlyItem } = context;
+  const { reviewer, creator, containsManagerOnlyItem, requestType } = context;
 
   if (!SUPERVISOR_STAGE_ROLES.includes(reviewer.roleKey)) {
     return { allowed: false, reason: "Permission denied." };
@@ -36,6 +41,10 @@ export function canReviewAtSupervisorStage(context: SupervisorStageContext): Pol
     return { allowed: false, reason: "You cannot review your own request. Another approver must review it." };
   }
   if (MANAGER_TIER_ROLES.includes(reviewer.roleKey)) return { allowed: true };
+
+  if (requestType === "reimbursement") {
+    return { allowed: false, reason: "Only a manager can approve payment requests." };
+  }
 
   if (creator.roleKey === "supervisor" || creator.roleKey === "manager") {
     return { allowed: false, reason: "A manager must review requests created by a supervisor or manager." };

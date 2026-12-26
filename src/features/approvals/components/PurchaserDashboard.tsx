@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import Layout from "@/components/layout/Layout";
 import Modal from "@/components/dialogs/Modal";
-import DeleteReasonModal from "@/components/dialogs/DeleteReasonModal";
 import ListToolbar from "@/components/tables/ListToolbar";
 import DateRangeFilter from "@/components/forms/DateRangeFilter";
 import { useDateRangeContext } from "@/components/providers/DateRangeProvider";
@@ -11,10 +10,8 @@ import { exportToExcel } from "@/lib/utils/exportExcel";
 import { getBsStatusBadgeClass, formatStatusLabel } from "@/lib/utils/status";
 import { sanitizeUserInput } from "@/lib/utils/sanitize";
 import ApprovalStatusPanel from "@/features/requests/components/ApprovalStatusPanel";
-import ReimbursementAttachmentLink from "@/features/requests/components/ReimbursementAttachmentLink";
 import PaymentRequestFormFields from "@/features/requests/components/PaymentRequestFormFields";
 import { useUrgentRequests } from "@/features/requests/hooks/useUrgentRequests";
-import { useReimbursementRequests } from "@/features/requests/hooks/useReimbursementRequests";
 import { createLogger } from "@/lib/client-logger";
 import { formatMilitaryDateTime } from "@/lib/utils/format";
 import styles from "@/styles/Dashboard.module.css";
@@ -23,7 +20,7 @@ import { formatPhtDate } from "@/lib/utils/timezone";
 const log = createLogger("PurchaserDashboard");
 
 /**
- * Purchaser Dashboard — reviews two workflows, one tab each:
+ * Purchaser Dashboard — Urgent Requests:
  *
  * - Urgent Requests (Phase 2/3 of the Urgent Request plan): only the ones
  *   Stockroom has already approved (the "Noted by:" stamp), since anything
@@ -32,11 +29,8 @@ const log = createLogger("PurchaserDashboard");
  *   Order exits to the existing Purchase Request flow — not built yet;
  *   Payment Request items feed the F-ACC-003 form below, saved to
  *   `payment_request_forms`).
- * - Reimbursement Requests: a simpler, single formal Approve/Decline action
- *   (the second of its three stages, after Supervisor/Manager and before AP
- *   Officer) — Supplier and every item's Amount are already fixed at
- *   submission, so there's no classification step here the way Urgent
- *   Requests has.
+ * Reimbursement (payment) requests no longer pass through Purchasing: the
+ * Manager approves them and they go straight to the AP Officer.
  */
 const PurchaserDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -67,24 +61,11 @@ const PurchaserDashboard: React.FC = () => {
     submitPaymentRequestForm,
     submittingPaymentRequestForm,
   } = useUrgentRequests();
-  const {
-    reimbursementRequests,
-    loadingReimbursementRequests,
-    expandedReimbursementIds,
-    toggleReimbursementRow,
-    reviewReimbursementAsPurchaser,
-  } = useReimbursementRequests();
-
-  const [activeTab, setActiveTab] = useState<"urgent" | "reimbursement">("urgent");
-  const [reimbursementDeclineTarget, setReimbursementDeclineTarget] = useState<number | null>(null);
 
   // "not_required" — all-Not-Inventoriable requests skip Stockroom entirely
   // once Supervisor/Manager approves (see server's reviewAsSupervisor) —
   // still Purchasing's concern, just with nothing for Stockroom to have done.
   const approvedRequests = urgentRequests.filter((r) => r.stockroom_status === "approved" || r.stockroom_status === "not_required");
-  // Reimbursement Requests reach Purchasing right after Supervisor/Manager —
-  // there's no Stockroom stage in this workflow at all.
-  const approvedReimbursementRequests = reimbursementRequests.filter((r) => r.supervisor_status === "approved");
 
   // Search + Date Range — same shared toolbar pattern as every other list
   // page (see DateRangeFilter's ARCH note: the date range is app-wide, tied
@@ -99,10 +80,6 @@ const PurchaserDashboard: React.FC = () => {
     () => filterByDateRange(approvedRequests, startDate, endDate, "created_at"),
     [approvedRequests, startDate, endDate]
   );
-  const reimbursementInRange = useMemo(
-    () => filterByDateRange(approvedReimbursementRequests, startDate, endDate, "created_at"),
-    [approvedReimbursementRequests, startDate, endDate]
-  );
 
   const filteredUrgentRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -116,17 +93,6 @@ const PurchaserDashboard: React.FC = () => {
     );
   }, [urgentInRange, searchQuery]);
 
-  const filteredReimbursementRequests = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return reimbursementInRange;
-    return reimbursementInRange.filter((row) =>
-      row.serial.toLowerCase().includes(q) ||
-      row.department.toLowerCase().includes(q) ||
-      row.supplier.toLowerCase().includes(q) ||
-      row.purpose.toLowerCase().includes(q) ||
-      (row.requested_by || "").toLowerCase().includes(q)
-    );
-  }, [reimbursementInRange, searchQuery]);
 
   // Whole-request delivery status, distinct from the "Noted By" approval
   // status above. Inventoriable items don't track delivery here yet (see
@@ -140,8 +106,7 @@ const PurchaserDashboard: React.FC = () => {
   };
 
   const handleExport = () =>
-    activeTab === "urgent"
-      ? exportToExcel(
+    exportToExcel(
           "purchaser-urgent-requests",
           [
             { key: "serial", label: "Serial" },
@@ -163,32 +128,9 @@ const PurchaserDashboard: React.FC = () => {
             stockroom_status_label: formatStatusLabel(row.stockroom_status),
             delivery_status_label: getDeliveryStatusLabel(row),
           }))
-        )
-      : exportToExcel(
-          "purchaser-reimbursement-requests",
-          [
-            { key: "serial", label: "Serial" },
-            { key: "created_at", label: "Date Created" },
-            { key: "department", label: "Department" },
-            { key: "requested_by", label: "Requested By" },
-            { key: "supplier", label: "Supplier" },
-            { key: "purpose", label: "Purpose" },
-            { key: "total_cost", label: "Total Amount" },
-            { key: "purchaser_status_label", label: "Status" },
-          ],
-          filteredReimbursementRequests.map((row) => ({
-            serial: row.serial,
-            created_at: formatMilitaryDateTime(row.created_at),
-            department: row.department,
-            requested_by: row.requested_by || "",
-            supplier: row.supplier,
-            purpose: row.purpose,
-            total_cost: Number(row.total_cost).toFixed(2),
-            purchaser_status_label: formatStatusLabel(row.purchaser_status),
-          }))
         );
 
-  log.info("Rendering — approved urgent requests:", approvedRequests.length, "approved reimbursement requests:", approvedReimbursementRequests.length);
+  log.info("Rendering — approved urgent requests:", approvedRequests.length);
 
   // Inline per-item transaction editor — one row editable at a time.
   const [editingItemId, setEditingItemId] = useState<number | null>(null);
@@ -227,42 +169,20 @@ const PurchaserDashboard: React.FC = () => {
     <Layout>
       <div className="page-header">
         <h1 className="page-title">Purchaser Dashboard</h1>
-        <p className="page-subtitle">{activeTab === "urgent" ? "Stockroom-Approved Urgent Requests" : "Supervisor-Approved Reimbursement Requests"}</p>
-      </div>
-
-      <div className="dash-tabs mb-4">
-        <button
-          className={`dash-tab ${activeTab === "urgent" ? "active" : ""}`}
-          onClick={() => setActiveTab("urgent")}
-        >
-          Urgent Requests
-          <span className="dash-tab-badge">{approvedRequests.length}</span>
-        </button>
-        <button
-          className={`dash-tab ${activeTab === "reimbursement" ? "active" : ""}`}
-          onClick={() => setActiveTab("reimbursement")}
-        >
-          Reimbursement Requests
-          <span className="dash-tab-badge">{approvedReimbursementRequests.filter((r) => r.purchaser_status === "pending").length}</span>
-        </button>
+        <p className="page-subtitle">Stockroom-Approved Urgent Requests</p>
       </div>
 
       <ListToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder={
-          activeTab === "urgent"
-            ? "Search by Serial, Department, Purpose, Remarks, or Requested By..."
-            : "Search by Serial, Department, Supplier, Purpose, or Requested By..."
-        }
+        searchPlaceholder="Search by Serial, Department, Purpose, Remarks, or Requested By..."
         onExport={handleExport}
-        exportDisabled={activeTab === "urgent" ? filteredUrgentRequests.length === 0 : filteredReimbursementRequests.length === 0}
+        exportDisabled={filteredUrgentRequests.length === 0}
       />
       <div className="mb-4">
         <DateRangeFilter />
       </div>
 
-      {activeTab === "urgent" && (
       <div className={styles.requestListFrame}>
         <div className={`${styles.urgentListHeader} ${styles.urgentListHeaderRemarks}`}>
           <div></div>
@@ -483,141 +403,6 @@ const PurchaserDashboard: React.FC = () => {
           })}
         </div>
       </div>
-      )}
-
-      {activeTab === "reimbursement" && (
-      <div className={styles.requestListFrame}>
-        <div className={`${styles.urgentListHeader} ${styles.urgentListHeaderAmount}`}>
-          <div></div>
-          <div>Serial Number</div>
-          <div>Created Date</div>
-          <div>Department</div>
-          <div>Supplier</div>
-          <div>Total Amount</div>
-          <div>Status</div>
-        </div>
-
-        <div>
-          {loadingReimbursementRequests && <div className="p-3 text-muted">Loading reimbursement requests...</div>}
-          {!loadingReimbursementRequests && approvedReimbursementRequests.length === 0 && (
-            <div className="p-3 text-muted">No Supervisor-approved reimbursement requests yet.</div>
-          )}
-          {!loadingReimbursementRequests && approvedReimbursementRequests.length > 0 && filteredReimbursementRequests.length === 0 && (
-            <div className="p-3 text-muted">No reimbursement requests match your search and filters.</div>
-          )}
-          {filteredReimbursementRequests.map((row) => {
-            const expanded = expandedReimbursementIds.has(row.id);
-            return (
-              <div key={row.id} className={styles.requestCard}>
-                <div
-                  className={`${styles.urgentListRow} ${styles.urgentListRowAmount} ${expanded ? styles.urgentListRowExpanded : ""}`}
-                  onClick={() => toggleReimbursementRow(row.id)}
-                >
-                  <div className="text-center">
-                    <i className={`bi bi-chevron-${expanded ? "down" : "right"}`}></i>
-                  </div>
-                  <div className={styles.serialLink} data-label="Serial">{row.serial}</div>
-                  <div className="text-muted" data-label="Date">{row.created_at ? formatMilitaryDateTime(row.created_at) : ""}</div>
-                  <div data-label="Dept">{row.department}</div>
-                  <div data-label="Supplier">{row.supplier}</div>
-                  <div data-label="Total Amount">₱{Number(row.total_cost).toFixed(2)}</div>
-                  <div data-label="Status">
-                    <span className={`badge ${getBsStatusBadgeClass(row.purchaser_status)}`}>
-                      {formatStatusLabel(row.purchaser_status)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={`${styles.expandWrapper} ${expanded ? styles.expandWrapperOpen : ""}`}>
-                  <div className={styles.expandInner}>
-                    {expanded && (
-                      <div className={styles.requestCardBody}>
-                        <div className="p-3">
-                          {row.requested_by && (
-                            <div className="mb-2 small text-muted">Requested by: {row.requested_by}</div>
-                          )}
-                          {row.date_needed && (
-                            <div className="mb-2 small text-muted">Date Needed: {formatPhtDate(row.date_needed)}</div>
-                          )}
-                          {row.remarks && (
-                            <div className="mb-2 small text-muted">Remarks: {sanitizeUserInput(row.remarks)}</div>
-                          )}
-                          <ReimbursementAttachmentLink
-                            requestId={row.id}
-                            attachmentName={row.attachment_name}
-                            attachmentSize={row.attachment_size}
-                          />
-
-                          <table className="table table-sm mt-2 mb-3">
-                            <thead>
-                              <tr>
-                                <th>Item Description</th>
-                                <th>Quantity</th>
-                                <th>UoM</th>
-                                <th className="text-end">Amount</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {row.items.map((item, idx) => (
-                                <tr key={item.id ?? idx}>
-                                  <td>{item.item_description}</td>
-                                  <td>{item.quantity ?? ""}</td>
-                                  <td>{item.uom ?? ""}</td>
-                                  <td className="text-end">₱{Number(item.amount).toFixed(2)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                            <tfoot>
-                              <tr>
-                                <td className="text-end fw-bold" colSpan={3}>Total Cost:</td>
-                                <td className="text-end fw-bold">₱{Number(row.total_cost).toFixed(2)}</td>
-                              </tr>
-                            </tfoot>
-                          </table>
-
-                          <ApprovalStatusPanel
-                            supervisorLabel="Supervisor And Manager"
-                            supervisorStatus={row.supervisor_status}
-                            supervisorApprovedByName={row.supervisor_approved_by_name}
-                            supervisorApprovedAt={row.supervisor_approved_at}
-                            custodianLabel="Purchaser"
-                            custodianStatus={row.purchaser_status}
-                            custodianApprovedByName={row.purchaser_approved_by_name}
-                            custodianApprovedAt={row.purchaser_approved_at}
-                            thirdLabel="AP Officer"
-                            thirdStatus={row.ap_status}
-                            thirdApprovedByName={row.ap_approved_by_name}
-                            thirdApprovedAt={row.ap_approved_at}
-                            rejectionComment={row.rejection_comment}
-                          />
-
-                          {row.purchaser_status === "pending" && !isReadOnlyRole && (
-                            <div className="d-flex gap-2">
-                              <button
-                                className="btn btn-sm btn-success"
-                                onClick={() => reviewReimbursementAsPurchaser(row.id, "approved")}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={() => setReimbursementDeclineTarget(row.id)}
-                              >
-                                Decline
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      )}
 
       <Modal
         isOpen={paymentRequestFormRequestId !== null}
@@ -650,15 +435,6 @@ const PurchaserDashboard: React.FC = () => {
         )}
       </Modal>
 
-      <DeleteReasonModal
-        isOpen={reimbursementDeclineTarget !== null}
-        title="Decline Reimbursement Request"
-        onClose={() => setReimbursementDeclineTarget(null)}
-        onConfirm={(reason) => {
-          if (reimbursementDeclineTarget !== null) reviewReimbursementAsPurchaser(reimbursementDeclineTarget, "rejected", reason);
-          setReimbursementDeclineTarget(null);
-        }}
-      />
     </Layout>
   );
 };

@@ -27,8 +27,6 @@ export const reimbursementStatus = (row: ReimbursementRequest) => ({
       ? "closed"
       : row.ap_status === "approved"
       ? "approved"
-      : row.purchaser_status === "approved"
-      ? "approved"
       : row.supervisor_status
   ),
   text:
@@ -42,8 +40,6 @@ export const reimbursementStatus = (row: ReimbursementRequest) => ({
       ? "Closed"
       : row.ap_status === "approved"
       ? "Approved"
-      : row.purchaser_status === "approved"
-      ? "Approved (Purchaser)"
       : row.supervisor_status === "approved"
       ? `Approved (${supervisorStageLabel(row.supervisor_approved_by_role)})`
       : "Pending",

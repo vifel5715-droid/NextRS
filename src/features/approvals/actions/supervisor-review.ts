@@ -120,6 +120,7 @@ async function reviewSupervisorRequest(input: SupervisorReviewInput): Promise<vo
       .where(eq(users.id, request.created_by))
       .limit(1);
     const decision = canReviewAtSupervisorStage({
+      requestType: input.type,
       reviewer: { id: user.id, roleKey: user.roleKey },
       creator: { id: request.created_by, roleKey: creator?.role.trim().toLowerCase() ?? null },
       containsManagerOnlyItem:
@@ -145,6 +146,17 @@ async function reviewSupervisorRequest(input: SupervisorReviewInput): Promise<vo
       )
       .returning({ id: table.id });
     if (!updated) throw new ValidationError("This request has already been reviewed.");
+
+    // Payment (reimbursement) requests have no Purchaser stage: Manager
+    // approval hands the request straight to the AP Officer. The legacy
+    // purchaser_status column is marked approved so the AP queue and every
+    // report that still reads it see the request as ready for AP.
+    if (input.type === "reimbursement" && input.decision === "approved") {
+      await tx
+        .update(reimbursementRequests)
+        .set({ purchaser_status: "approved", purchaser_approved_at: reviewedAt })
+        .where(eq(reimbursementRequests.id, input.id));
+    }
 
     await recordAudit(tx, {
       action: "request.supervisor_review",

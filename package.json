@@ -11,6 +11,7 @@
     "view-db": "tsx scripts/view-db.ts",
     "test-login": "tsx scripts/test-login.ts",
     "reset-admin": "tsx scripts/reset-admin.ts",
+    "migrate:skip-purchaser": "tsx scripts/skip-purchaser-reimbursements.ts",
     "clear-requests": "tsx scripts/clear-requests.ts",
     "drop-tables": "tsx scripts/drop-tables.ts",
     "debug-db": "tsx scripts/debug-db.ts",

@@ -379,15 +379,12 @@ const RequestDetails: React.FC<{ source: SummaryRow["source"] }> = ({ source }) 
         </table>
       </div>
       <ApprovalStatusPanel
-        supervisorLabel="Supervisor And Manager"
+        supervisorLabel="Manager"
         supervisorStatus={r.supervisor_status}
         supervisorApprovedByName={r.supervisor_approved_by_name}
         supervisorApprovedByRole={r.supervisor_approved_by_role}
         supervisorApprovedAt={r.supervisor_approved_at}
-        custodianLabel="Purchaser"
-        custodianStatus={r.purchaser_status}
-        custodianApprovedByName={r.purchaser_approved_by_name}
-        custodianApprovedAt={r.purchaser_approved_at}
+        hideCustodian
         thirdLabel="AP Officer"
         thirdStatus={r.ap_status}
         thirdApprovedByName={r.ap_approved_by_name}

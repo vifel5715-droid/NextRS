@@ -24,36 +24,7 @@ function parseDecision(value: unknown): { decision: "approved" | "rejected"; com
   return { decision: input.decision, comment: input.decision === "rejected" ? comment.toUpperCase() : null };
 }
 
-/** Purchaser stage — only once Supervisor/Manager approved. */
-export async function reviewReimbursementAsPurchaserAction(id: number, value: unknown): Promise<ActionResult<void>> {
-  return runAction(async () => {
-    const user = await requireUser();
-    requirePermission(user, ["purchaser_dashboard"]);
-    requireRole(user, ["purchaser", "operations_manager", "admin"]);
-    assertId(id, "request ID");
-    const { decision, comment } = parseDecision(value);
-
-    const request = await getDb().transaction(async (tx) => {
-      const [existing] = await tx.select().from(reimbursementRequests).where(eq(reimbursementRequests.id, id)).for("update");
-      if (!existing) throw new Error("Reimbursement request not found.");
-      if (existing.supervisor_status !== "approved") throw new Error("Awaiting Supervisor/Manager approval.");
-      if (existing.purchaser_status !== "pending") throw new Error("This request has already been reviewed by Purchasing.");
-      await tx
-        .update(reimbursementRequests)
-        .set({
-          purchaser_status: decision,
-          purchaser_approved_by: user.id,
-          purchaser_approved_at: new Date().toISOString(),
-          rejection_comment: comment,
-        })
-        .where(eq(reimbursementRequests.id, id));
-      return existing;
-    });
-    await publishRequestChanged({ type: "reimbursement", action: "updated", id, department: request.department });
-  });
-}
-
-/** AP Officer stage — only once Purchasing approved. */
+/** AP Officer stage — only once the Manager has approved (no Purchaser stage). */
 export async function reviewReimbursementAsAPOfficerAction(id: number, value: unknown): Promise<ActionResult<void>> {
   return runAction(async () => {
     const user = await requireUser();
@@ -65,7 +36,7 @@ export async function reviewReimbursementAsAPOfficerAction(id: number, value: un
     const request = await getDb().transaction(async (tx) => {
       const [existing] = await tx.select().from(reimbursementRequests).where(eq(reimbursementRequests.id, id)).for("update");
       if (!existing) throw new Error("Reimbursement request not found.");
-      if (existing.purchaser_status !== "approved") throw new Error("Awaiting Purchaser approval.");
+      if (existing.supervisor_status !== "approved") throw new Error("Awaiting Manager approval.");
       if (existing.ap_status !== "pending") throw new Error("This request has already been reviewed by AP.");
       await tx
         .update(reimbursementRequests)

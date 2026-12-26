@@ -174,20 +174,6 @@ export function useReimbursementRequests() {
     }
   }, [loadReimbursementRequests]);
 
-  const reviewReimbursementAsPurchaser = useCallback(async (id: number, decision: "approved" | "rejected", rejectionComment?: string): Promise<boolean> => {
-    try {
-      log.info(decision === "approved" ? "Approving (Purchaser) reimbursement request:" : "Declining (Purchaser) reimbursement request:", id);
-      await reimbursementRequestAPI.reviewAsPurchaser(id, { decision, rejection_comment: rejectionComment });
-      await loadReimbursementRequests();
-      return true;
-    } catch (error: unknown) {
-      const reason = getErrorMessage(error);
-      log.error("Failed to review reimbursement request as purchaser:", reason);
-      alert("Error reviewing reimbursement request: " + reason);
-      return false;
-    }
-  }, [loadReimbursementRequests]);
-
   const reviewReimbursementAsAPOfficer = useCallback(async (id: number, decision: "approved" | "rejected", rejectionComment?: string): Promise<boolean> => {
     try {
       log.info(decision === "approved" ? "Approving (AP Officer) reimbursement request:" : "Declining (AP Officer) reimbursement request:", id);
@@ -218,15 +204,12 @@ export function useReimbursementRequests() {
     }
   }, [loadReimbursementRequests]);
 
-  // A fellow supervisor can't approve a supervisor-created request — needs a
-  // manager (or admin) — same rule useUrgentRequests.ts's
-  // canApproveUrgentAsSupervisor already enforces for the Urgent Request
-  // workflow. Route-level gate is server-side; this only drives whether the
-  // Approve/Decline buttons render.
-  const canApproveReimbursementAsSupervisor = useCallback((row: ReimbursementRequest): boolean => {
+  // Payment requests are routed exclusively to the Manager tier (see
+  // approval-policy.ts); supervisors never approve them. Route-level gate is
+  // server-side; this only drives whether the Approve/Decline buttons render.
+  const canApproveReimbursementAsSupervisor = useCallback((_row: ReimbursementRequest): boolean => {
     const approverRole = user?.role?.toLowerCase();
-    if (approverRole === "manager" || approverRole === "admin" || approverRole === "operations_manager") return true;
-    return row.created_by_role?.toLowerCase() !== "supervisor";
+    return approverRole === "manager" || approverRole === "admin" || approverRole === "operations_manager";
   }, [user?.role]);
 
   // Click-to-expand row state, same single-row-open accordion pattern the
@@ -256,7 +239,6 @@ export function useReimbursementRequests() {
     reimbursementRequests,
     loadingReimbursementRequests,
     reviewReimbursementAsSupervisor,
-    reviewReimbursementAsPurchaser,
     reviewReimbursementAsAPOfficer,
     closeReimbursementRequest,
     canApproveReimbursementAsSupervisor,

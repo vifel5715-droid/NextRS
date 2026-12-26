@@ -74,6 +74,10 @@ export interface ApprovalStatusPanelProps {
   custodianApprovedByName?: string | null;
   custodianApprovedByRole?: string | null;
   custodianApprovedAt?: string | null;
+  /** Skip the second tier entirely — for chains that go straight from the
+   * Supervisor/Manager tier to the third tier (Reimbursement/Payment Request:
+   * Manager → AP Officer). */
+  hideCustodian?: boolean;
   /** Optional third tier — e.g. "AP Officer" for the Reimbursement Request
    * workflow's three-stage chain. Omit entirely for the standard two-tier
    * chains (Supervisor + Custodian/Stockroom); when `thirdLabel` is given,
@@ -112,6 +116,7 @@ const ApprovalStatusPanel: React.FC<ApprovalStatusPanelProps> = ({
   custodianApprovedByName,
   custodianApprovedByRole,
   custodianApprovedAt,
+  hideCustodian = false,
   thirdLabel,
   thirdStatus,
   thirdApprovedByName,
@@ -133,6 +138,7 @@ const ApprovalStatusPanel: React.FC<ApprovalStatusPanelProps> = ({
       />
     </div>
 
+    {!hideCustodian && (
     <div className={thirdLabel ? "mb-3 pb-3 border-bottom" : ""}>
       <div className="text-muted fw-semibold small mb-2">{custodianLabel}</div>
       <ApprovalTier
@@ -142,6 +148,7 @@ const ApprovalStatusPanel: React.FC<ApprovalStatusPanelProps> = ({
         approvedAt={custodianApprovedAt}
       />
     </div>
+    )}
 
     {thirdLabel && (
       <div>
