@@ -148,7 +148,7 @@ const CustodianDashboard: React.FC<CustodianDashboardProps> = ({ approvalView = 
 
   // ?tab=urgent (the Dashboard's Urgent Requests card) lands on the Urgent tab.
   const [searchParams] = useSearchParams();
-  const [activeUrgentTab, setActiveUrgentTab] = React.useState(!approvalView && searchParams.get("tab") === "urgent");
+  const [activeUrgentTab, setActiveUrgentTab] = React.useState(false);
   // Per-item tabs (one row per item, not per request) — management view only,
   // like Urgent Requests. null = one of the Item/Service/Urgent tabs instead.
   // ?tab=closed / ?tab=hold / ?tab=purchase land on them directly.
@@ -1401,17 +1401,6 @@ const CustodianDashboard: React.FC<CustodianDashboardProps> = ({ approvalView = 
             Service Requests
             <span className="dash-tab-badge">{serviceRequestsBadgeCount}</span>
           </button>
-          {!approvalView && (
-          <button
-            className={`dash-tab ${activeUrgentTab ? "active" : ""}`}
-            onClick={() => { setItemTab(null); setActiveUrgentTab(true); }}
-          >
-            Urgent Requests
-            <span className="dash-tab-badge">
-              {urgentRequests.filter((r) => r.stockroom_status === "pending").length}
-            </span>
-          </button>
-          )}
           {!approvalView && (
           <button
             className={`dash-tab ${statusTab === "CLOSE" ? "active" : ""}`}
