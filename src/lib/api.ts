@@ -396,8 +396,10 @@ export const rolesAPI = {
 export const urgentRequestAPI = {
   // is_inventoriable is Stockroom's call, set later via setItemInventoriable
   // below — the requester never submits it.
-  create: (data: { department: string; requested_by?: string; purpose: string; remarks?: string; date_needed?: string; is_payment_request?: boolean; payee?: string; note?: string; items: Array<Omit<UrgentRequestItem, "is_inventoriable">> }) =>
+  // A payment request with a supporting PDF is sent as FormData: payload = the JSON fields, attachment = the file.
+  create: (data: { department: string; requested_by?: string; purpose: string; remarks?: string; date_needed?: string; is_payment_request?: boolean; payee?: string; note?: string; items: Array<Omit<UrgentRequestItem, "is_inventoriable">> } | FormData) =>
     call(createUrgentRequestAction(data)),
+  attachmentUrl: (id: number, download = false) => `/api/urgent-request/${id}/attachment${download ? "?download=1" : ""}`,
   reviewAsStockroom: (id: number, data: { decision: "approved" | "rejected"; rejection_comment?: string }) =>
     call(reviewUrgentAsStockroomAction(id, data)),
   updateItemTransaction: (requestId: number, itemId: number, data: { purchasing_transaction: "purchase_order" | "payment_request"; amount?: number }) =>

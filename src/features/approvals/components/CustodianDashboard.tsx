@@ -1,4 +1,5 @@
 import React from "react";
+import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import { urgentSecondTier } from "@/features/requests/utils/specialRequestStatus";
 import { useSearchParams } from "@/lib/next-router";
 import Layout from "@/components/layout/Layout";
@@ -1675,6 +1676,7 @@ const CustodianDashboard: React.FC<CustodianDashboardProps> = ({ approvalView = 
                             {row.requested_by && (
                               <div className="mb-2 small text-muted">Requested by: {row.requested_by}</div>
                             )}
+                            <UrgentAttachmentLink requestId={row.id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
                             {row.date_needed && (
                               <div className="mb-2 small text-muted">Date Needed: {formatPhtDate(row.date_needed)}</div>
                             )}

@@ -19,6 +19,10 @@ async function main() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   try {
     await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS is_payment_request BOOLEAN NOT NULL DEFAULT FALSE");
+    // Optional supporting PDF on a payment request.
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_name TEXT");
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_data BYTEA");
+    await pool.query("ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_size INTEGER");
     // "Received by" signatory on the F-ACC-003 forms (AP Officer fills it in).
     await pool.query("ALTER TABLE payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT");
     await pool.query("ALTER TABLE item_payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT");

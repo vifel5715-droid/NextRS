@@ -28,10 +28,11 @@ import { getPhtYear } from "@/lib/utils/timezone";
 // A repeat of the exact same submission inside this window is treated as an
 // accidental double submit rather than a second request.
 const DUPLICATE_WINDOW_MS = 30_000;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 interface UrgentItemInput {
   item_description: string;
-  quantity: number;
+  quantity: number | null;
   uom: string | null;
   amount: string | null;
 }
@@ -43,8 +44,9 @@ function parseUrgentItems(value: unknown): UrgentItemInput[] {
     const item = asRecord(entry, `item #${index + 1}`);
     const label = `Item #${index + 1}`;
     const description = requiredString(item, "item_description", 1000, `${label} description`);
-    const quantity = item.quantity;
-    if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999_999) {
+    // Quantity is optional (e.g. a payment for a service or a lump sum).
+    const quantity = item.quantity == null || item.quantity === "" ? null : item.quantity;
+    if (quantity !== null && (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999_999)) {
       throw new Error(`${label}: quantity must be a whole number between 1 and 999,999.`);
     }
     const uom = optionalString(item, "uom", 20, `${label} UoM`);
@@ -70,7 +72,33 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
   return runAction(async () => {
     const user = await requireUser();
     requirePermission(user, ["create_request"]);
-    const input = asRecord(value);
+    // A payment request with a supporting PDF arrives as FormData
+    // (payload = the JSON fields, attachment = the file).
+    let attachment: { name: string; data: Buffer } | null = null;
+    let rawInput: unknown = value;
+    if (value instanceof FormData) {
+      const payload = value.get("payload");
+      if (typeof payload !== "string") throw new Error("Invalid request.");
+      try {
+        rawInput = JSON.parse(payload);
+      } catch {
+        throw new Error("Invalid request.");
+      }
+      const entry = value.get("attachment");
+      if (entry !== null) {
+        if (!(entry instanceof File) || entry.size === 0) throw new Error("The PDF attachment is invalid.");
+        if (entry.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF attachments cannot exceed 10 MB.");
+        if (entry.type !== "application/pdf" || !entry.name.toLowerCase().endsWith(".pdf")) {
+          throw new Error("Only PDF attachments are allowed.");
+        }
+        const bytes = Buffer.from(await entry.arrayBuffer());
+        if (bytes.length < 5 || bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
+          throw new Error("The attachment is not a valid PDF file.");
+        }
+        attachment = { name: entry.name.replace(/[\/]/g, "_").slice(0, 255), data: bytes };
+      }
+    }
+    const input = asRecord(rawInput);
     const department = requiredString(input, "department", 100).toUpperCase();
     if (department !== user.department.trim().toUpperCase() && !["admin", "secretary"].includes(user.roleKey)) {
       throw new Error("You can only create requests for your department.");
@@ -85,6 +113,8 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
     if (isPaymentRequest && items.some((item) => !item.amount)) {
       throw new Error("Enter an amount for every item of a payment request.");
     }
+    // The F-ACC-003 form carries this date, so a payment request must have one.
+    if (isPaymentRequest && !dateNeeded) throw new Error("Date Needed is required for a payment request.");
 
     // F-ACC-003 header fields typed on the Create Payment Request form.
     const payee = isPaymentRequest ? optionalString(input, "payee", 200) : undefined;
@@ -135,6 +165,9 @@ export async function createUrgentRequestAction(value: unknown): Promise<ActionR
           supervisor_status: "pending",
           stockroom_status: "pending",
           is_payment_request: isPaymentRequest,
+          attachment_name: attachment?.name ?? null,
+          attachment_data: attachment?.data ?? null,
+          attachment_size: attachment?.data.length ?? null,
           created_at: now.toISOString(),
         })
         .returning({ id: urgentRequests.id, serial: urgentRequests.serial });

@@ -323,6 +323,9 @@ export const TABLE_STATEMENTS: Array<{ label: string; sql: string }> = [
         stockroom_approved_at TEXT,
         rejection_comment TEXT,
         is_payment_request BOOLEAN NOT NULL DEFAULT FALSE,
+        attachment_name TEXT,
+        attachment_data BYTEA,
+        attachment_size INTEGER,
         created_at TEXT NOT NULL
       )`,
   },

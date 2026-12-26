@@ -43,8 +43,10 @@ export async function getUrgentRequestsAction(): Promise<UrgentRequest[]> {
   // Every request from the user's own department; global roles see all.
   const scope = isGlobalRequestUser(user.role) ? undefined : eq(sql`upper(trim(${urgentRequests.department}))`, user.department.trim().toUpperCase());
 
+  // The attachment bytes stay on the server (served by /api/urgent-request/[id]/attachment).
+  const { attachment_data: _urgentAttachmentData, ...urgentHeaderColumns } = getTableColumns(urgentRequests);
   const headers = await db
-    .select()
+    .select(urgentHeaderColumns)
     .from(urgentRequests)
     .where(scope)
     .orderBy(desc(urgentRequests.created_at));
@@ -109,6 +111,8 @@ export async function getUrgentRequestsAction(): Promise<UrgentRequest[]> {
         : undefined,
       supervisor_status: request.supervisor_status as UrgentRequest["supervisor_status"],
       stockroom_status: request.stockroom_status as UrgentRequest["stockroom_status"],
+      attachment_name: request.attachment_name ?? undefined,
+      attachment_size: request.attachment_size ?? undefined,
       payment_form_submitted: formByRequest.has(request.id),
       payment_form_submitted_by_name: formByRequest.get(request.id)?.submitted_by
         ? actorsById.get(formByRequest.get(request.id)!.submitted_by!)?.name

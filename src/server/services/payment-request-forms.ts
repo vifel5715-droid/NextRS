@@ -289,6 +289,8 @@ export async function listSubmittedPaymentRequests(
             submitted_at: paymentRequestForms.submitted_at,
             created_at: sql<string>`coalesce(${paymentRequestForms.created_at}, ${urgentRequests.created_at})`,
             submitted: sql<boolean>`coalesce(${paymentRequestForms.submitted}, false)`,
+            attachment_name: urgentRequests.attachment_name,
+            attachment_size: urgentRequests.attachment_size,
           })
           .from(urgentRequests)
           .leftJoin(paymentRequestForms, eq(paymentRequestForms.urgent_request_id, urgentRequests.id))
@@ -311,6 +313,8 @@ export async function listSubmittedPaymentRequests(
             submitted_at: itemPaymentRequestForms.submitted_at,
             created_at: sql<string>`${itemPaymentRequestForms.created_at}`,
             submitted: sql<boolean>`${itemPaymentRequestForms.submitted}`,
+            attachment_name: sql<string | null>`null`,
+            attachment_size: sql<number | null>`null`,
           })
           .from(itemPaymentRequestForms)
           .innerJoin(itemRequests, eq(itemRequests.id, itemPaymentRequestForms.item_request_id))
@@ -358,5 +362,7 @@ export async function listSubmittedPaymentRequests(
     submitted_at: row.submitted_at,
     created_at: row.created_at,
     submitted: row.submitted,
+    attachment_name: row.attachment_name,
+    attachment_size: row.attachment_size,
   }));
 }

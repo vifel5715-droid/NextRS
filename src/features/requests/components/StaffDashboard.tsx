@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import { useSearchParams } from "@/lib/next-router";
 import { sanitizeUserInput } from "@/lib/utils/sanitize";
 import { getCompositeStatus, isFullyApproved, getStatusBadgeClass } from "@/lib/utils/status";
@@ -179,6 +180,8 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
     paymentFormData,
     setPaymentFormData,
     paymentItems,
+    paymentAttachment,
+    setPaymentAttachment,
     addPaymentItemRow,
     removePaymentItemRow,
     updatePaymentItemRow,
@@ -1405,6 +1408,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
             className="form-control"
             value={paymentFormData.date_needed}
             onChange={(e) => setPaymentFormData({ ...paymentFormData, date_needed: e.target.value })}
+            required
           />
         </div>
       </div>
@@ -1451,7 +1455,6 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                     className="form-control form-control-sm"
                     value={item.quantity ?? ""}
                     onChange={(e) => updatePaymentItemRow(index, "quantity", e.target.value ? Number(e.target.value) : undefined)}
-                    required
                   />
                 </td>
                 <td>
@@ -1502,6 +1505,32 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={addPaymentItemRow}>
           <i className="bi bi-plus-lg me-1"></i>Add Item
         </button>
+      </div>
+
+      <div className="mb-3">
+        <label className="form-label">Attachment (PDF, max 10 MB — optional)</label>
+        <input
+          type="file"
+          className="form-control"
+          accept="application/pdf,.pdf"
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            if (file && (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf"))) {
+              alert("Only PDF files can be attached.");
+              e.target.value = "";
+              setPaymentAttachment(null);
+              return;
+            }
+            if (file && file.size > 10 * 1024 * 1024) {
+              alert("The attachment cannot exceed 10 MB.");
+              e.target.value = "";
+              setPaymentAttachment(null);
+              return;
+            }
+            setPaymentAttachment(file);
+          }}
+        />
+        {paymentAttachment && <div className="form-text">{paymentAttachment.name}</div>}
       </div>
 
       <div className="mb-3">
@@ -1919,6 +1948,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                             {row.requested_by && (
                               <div className="mb-2 small text-muted">Requested by: {row.requested_by}</div>
                             )}
+                            <UrgentAttachmentLink requestId={row.id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
                             {row.date_needed && (
                               <div className="mb-2 small text-muted">Date Needed: {formatPhtDate(row.date_needed)}</div>
                             )}

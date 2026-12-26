@@ -301,6 +301,8 @@ export interface SubmittedPaymentRequest {
   submitted_by_name: string | null;
   submitted_at: string | null;
   created_at: string;
+  attachment_name?: string | null;
+  attachment_size?: number | null;
   /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
   submitted: boolean;
 }
@@ -339,6 +341,9 @@ export interface UrgentRequest {
   /** Created via "Create Payment Request": Manager -> AP Officer, no Stockroom/Purchaser. */
   is_payment_request?: boolean;
   /** Payment requests only: AP Officer has completed and submitted the F-ACC-003 form. */
+  /** Supporting PDF on a payment request (the bytes are never sent to the client). */
+  attachment_name?: string;
+  attachment_size?: number;
   payment_form_submitted?: boolean;
   payment_form_submitted_by_name?: string;
   payment_form_submitted_at?: string;

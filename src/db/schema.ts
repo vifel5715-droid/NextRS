@@ -492,6 +492,10 @@ export const urgentRequests = pgTable("urgent_requests", {
   // stockroom_status "not_required" and the request lands on AP Officer's
   // Submitted Payment Request page — no Stockroom or Purchaser step.
   is_payment_request: boolean("is_payment_request").notNull().default(false),
+  // Optional supporting PDF (max 10 MB) attached to a payment request.
+  attachment_name: text("attachment_name"),
+  attachment_data: bytea("attachment_data"),
+  attachment_size: integer("attachment_size"),
   created_at: text("created_at").notNull(),
 }, (table) => [
   index("urgent_requests_department_idx").on(table.department),

@@ -125,10 +125,13 @@ export function useUrgentRequests() {
   const [paymentFormData, setPaymentFormData] = useState({ department: "", requested_by: "", purpose: "", date_needed: "", payee: "", note: "" });
   const [paymentItems, setPaymentItems] = useState<PaymentRequestItemInput[]>([{ ...emptyPaymentItem }]);
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  // Optional supporting PDF (max 10 MB).
+  const [paymentAttachment, setPaymentAttachment] = useState<File | null>(null);
 
   const resetPaymentForm = useCallback(() => {
     setPaymentFormData({ department: user?.department || "", requested_by: user?.name || "", purpose: "", date_needed: "", payee: "", note: "" });
     setPaymentItems([{ ...emptyPaymentItem }]);
+    setPaymentAttachment(null);
   }, [user?.department, user?.name]);
 
   useEffect(() => {
@@ -159,6 +162,10 @@ export function useUrgentRequests() {
       alert("Purpose is required.");
       return false;
     }
+    if (!paymentFormData.date_needed) {
+      alert("Date Needed is required.");
+      return false;
+    }
     const items = paymentItems.filter((i) => i.item_description.trim());
     if (items.length === 0) {
       alert("Enter at least one item.");
@@ -168,13 +175,23 @@ export function useUrgentRequests() {
       alert("Enter an amount greater than zero for every item.");
       return false;
     }
+    if (paymentAttachment) {
+      if (paymentAttachment.type !== "application/pdf" || !paymentAttachment.name.toLowerCase().endsWith(".pdf")) {
+        alert("Only PDF files can be attached.");
+        return false;
+      }
+      if (paymentAttachment.size > 10 * 1024 * 1024) {
+        alert("The attachment cannot exceed 10 MB.");
+        return false;
+      }
+    }
 
     if (submittingRef.current) return false;
     submittingRef.current = true;
     setIsSubmittingPayment(true);
     try {
       log.info("Submitting payment request — department:", paymentFormData.department, "items:", items.length);
-      await urgentRequestAPI.create({
+      const payload = {
         department: paymentFormData.department,
         requested_by: paymentFormData.requested_by || undefined,
         purpose: paymentFormData.purpose.toUpperCase(),
@@ -189,7 +206,15 @@ export function useUrgentRequests() {
           uom: i.uom || undefined,
           amount: i.amount,
         })),
-      });
+      };
+      if (paymentAttachment) {
+        const formData = new FormData();
+        formData.append("payload", JSON.stringify(payload));
+        formData.append("attachment", paymentAttachment);
+        await urgentRequestAPI.create(formData);
+      } else {
+        await urgentRequestAPI.create(payload);
+      }
       log.info("Payment request created successfully");
       resetPaymentForm();
       return true;
@@ -202,7 +227,7 @@ export function useUrgentRequests() {
       submittingRef.current = false;
       setIsSubmittingPayment(false);
     }
-  }, [paymentFormData, paymentItems, resetPaymentForm]);
+  }, [paymentFormData, paymentItems, paymentAttachment, resetPaymentForm]);
 
   // ---- List + Stockroom review (Custodian side) ----
   const [urgentRequests, setUrgentRequests] = useState<UrgentRequest[]>([]);
@@ -445,6 +470,8 @@ export function useUrgentRequests() {
     paymentFormData,
     setPaymentFormData,
     paymentItems,
+    paymentAttachment,
+    setPaymentAttachment,
     addPaymentItemRow,
     removePaymentItemRow,
     updatePaymentItemRow,

@@ -9,6 +9,7 @@ import { exportToExcel } from "@/lib/utils/exportExcel";
 import { formatMilitaryDateTime } from "@/lib/utils/format";
 import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { useSubmittedPaymentRequests } from "@/features/purchase-requests/hooks/useSubmittedPaymentRequests";
+import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import PaymentRequestFormFields, { type FormFields } from "@/features/requests/components/PaymentRequestFormFields";
 import { urgentRequestAPI, itemRequestAPI } from "@/lib/api";
 import type { PaymentRequestForm, ItemPaymentRequestForm, SubmittedPaymentRequest } from "@/types";
@@ -261,6 +262,9 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                   {expanded && (
                     <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
                       <td colSpan={8} style={{ padding: "16px 24px" }}>
+                        {row.source === "urgent" && (
+                          <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
+                        )}
                         {loadingForm || !form ? (
                           <div className="p-3 text-muted">Loading...</div>
                         ) : (
