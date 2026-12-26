@@ -301,6 +301,8 @@ export async function listSubmittedPaymentRequests(
             supervisor_status: urgentRequests.supervisor_status,
             received_by: paymentRequestForms.received_by,
             payment_status: urgentRequests.payment_status,
+            created_by_id: urgentRequests.created_by,
+            requested_by: urgentRequests.requested_by,
             payment_status_changed_by: urgentRequests.payment_status_changed_by,
             payment_status_changed_at: urgentRequests.payment_status_changed_at,
           })
@@ -332,6 +334,8 @@ export async function listSubmittedPaymentRequests(
             supervisor_status: sql<string | null>`null`,
             received_by: itemPaymentRequestForms.received_by,
             payment_status: sql<string | null>`null`,
+            created_by_id: sql<string | null>`null`,
+            requested_by: sql<string | null>`null`,
             payment_status_changed_by: sql<string | null>`null`,
             payment_status_changed_at: sql<string | null>`null`,
           })
@@ -392,6 +396,8 @@ export async function listSubmittedPaymentRequests(
     supervisor_status: row.supervisor_status,
     received_by: row.received_by,
     payment_status: row.payment_status,
+    created_by_id: row.created_by_id,
+    requested_by: row.requested_by,
     payment_status_changed_by_name: row.payment_status_changed_by ? nameById.get(row.payment_status_changed_by) ?? null : null,
     payment_status_changed_at: row.payment_status_changed_at,
   }));

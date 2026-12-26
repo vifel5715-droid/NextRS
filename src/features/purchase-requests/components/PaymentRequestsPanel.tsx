@@ -1,4 +1,5 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/providers/AuthProvider";
 import DeleteReasonModal from "@/components/dialogs/DeleteReasonModal";
 import ListToolbar from "@/components/tables/ListToolbar";
 import { useDateRangeContext } from "@/components/providers/DateRangeProvider";
@@ -52,6 +53,17 @@ const PaymentRequestsPanel: React.FC<{
   /** Manager (and other Manager-stage reviewers): shows Approve/Decline on requests still waiting on the Manager. */
   onManagerReview?: (id: number, decision: "approved" | "rejected", rejectionComment?: string) => Promise<boolean>;
 }> = ({ view, onManagerReview }) => {
+  const { user } = useAuth();
+  // Requester (and Secretary/Supervisor/Manager of the department, admin) may update the
+  // attachment until the Manager reviews the request. The server re-checks all of this.
+  const canReplaceAttachment = (row: SubmittedPaymentRequest) => {
+    if (!user || !user.permissions.includes("create_request") || row.supervisor_status !== "pending") return false;
+    const role = user.role.trim().toLowerCase();
+    if (role === "admin") return true;
+    if ((row.department ?? "").trim().toUpperCase() !== user.department.trim().toUpperCase()) return false;
+    if (["secretary", "supervisor", "manager"].includes(role)) return true;
+    return row.created_by_id === user.id || (row.requested_by ?? "").trim().toUpperCase() === user.name.trim().toUpperCase();
+  };
   const [declineTarget, setDeclineTarget] = useState<number | null>(null);
   const [rows, setRows] = useState<SubmittedPaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -223,7 +235,13 @@ const PaymentRequestsPanel: React.FC<{
                       {expanded && (
                         <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
                           <td colSpan={9} style={{ padding: "16px 24px" }}>
-                            <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
+                            <UrgentAttachmentLink
+                              requestId={row.request_id}
+                              attachmentName={row.attachment_name}
+                              attachmentSize={row.attachment_size}
+                              canReplace={canReplaceAttachment(row)}
+                              onReplaced={() => void load()}
+                            />
                             {loadingForm || !form ? (
                               <div className="p-3 text-muted">Loading...</div>
                             ) : (

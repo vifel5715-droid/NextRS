@@ -31,6 +31,7 @@ import {
   getSubmittedUrgentPaymentRequestsAction,
   getPaymentRequestRowsAction,
   setPaymentRequestStatusAction,
+  replaceUrgentAttachmentAction,
   getUrgentPaymentRequestFormAction,
   reviewUrgentAsStockroomAction,
   saveUrgentPaymentRequestFormAction,
@@ -402,6 +403,13 @@ export const urgentRequestAPI = {
   create: (data: { department: string; requested_by?: string; purpose: string; remarks?: string; date_needed?: string; is_payment_request?: boolean; payee?: string; note?: string; items: Array<Omit<UrgentRequestItem, "is_inventoriable">> } | FormData) =>
     call(createUrgentRequestAction(data)),
   attachmentUrl: (id: number, download = false) => `/api/urgent-request/${id}/attachment${download ? "?download=1" : ""}`,
+  // Requester, until the Manager reviews the request (also enforced server-side).
+  replaceAttachment: (id: number, file: File) => {
+    const formData = new FormData();
+    formData.append("id", String(id));
+    formData.append("attachment", file);
+    return call(replaceUrgentAttachmentAction(formData));
+  },
   reviewAsStockroom: (id: number, data: { decision: "approved" | "rejected"; rejection_comment?: string }) =>
     call(reviewUrgentAsStockroomAction(id, data)),
   updateItemTransaction: (requestId: number, itemId: number, data: { purchasing_transaction: "purchase_order" | "payment_request"; amount?: number }) =>

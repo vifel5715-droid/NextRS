@@ -4,7 +4,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { PaymentRequestForm, SubmittedPaymentRequest } from "@/types";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth";
-import { requireDepartmentAccess, requirePermission, requireRole } from "@/lib/permissions";
+import { isRequestOwner, requireDepartmentAccess, requirePermission, requireRole } from "@/lib/permissions";
 import {
   asRecord,
   assertId,
@@ -427,6 +427,65 @@ export async function submitUrgentPaymentRequestFormAction(requestId: number): P
     const { department } = await submitPaymentRequestForm("urgent", requestId, user);
     await publishRequestChanged({ type: "urgent", action: "updated", id: requestId, department });
     return (await readPaymentRequestForm("urgent", requestId, user)) as PaymentRequestForm;
+  });
+}
+
+/**
+ * Add or replace the supporting PDF of a payment request — only while the
+ * Manager has not approved it yet (a declined or approved request is locked,
+ * so the document can't change after the sign-off). Allowed for the requester
+ * and Secretary/Supervisor/Manager of the same department, and admin. The file
+ * is fully validated before the row is touched, so a failed upload keeps the
+ * existing document.
+ */
+export async function replaceUrgentAttachmentAction(
+  formData: FormData
+): Promise<ActionResult<{ attachment_name: string; attachment_size: number }>> {
+  return runAction(async () => {
+    const user = await requireUser();
+    requirePermission(user, ["create_request"]);
+    const id = assertId(Number(formData.get("id")), "request ID");
+    const entry = formData.get("attachment");
+    if (!(entry instanceof File) || entry.size === 0) throw new Error("Choose a PDF file to upload.");
+    if (entry.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF attachments cannot exceed 10 MB.");
+    if (entry.type !== "application/pdf" || !entry.name.toLowerCase().endsWith(".pdf")) {
+      throw new Error("Only PDF attachments are allowed.");
+    }
+    const data = Buffer.from(await entry.arrayBuffer());
+    if (data.length < 5 || data.subarray(0, 5).toString("ascii") !== "%PDF-") {
+      throw new Error("The attachment is not a valid PDF file.");
+    }
+    const name = entry.name.replace(/[\\/\x00-\x1F\x7F]/g, "_").slice(0, 255);
+
+    const department = await getDb().transaction(async (tx) => {
+      const [existing] = await tx.select({
+        id: urgentRequests.id,
+        department: urgentRequests.department,
+        created_by: urgentRequests.created_by,
+        requested_by: urgentRequests.requested_by,
+        is_payment_request: urgentRequests.is_payment_request,
+        supervisor_status: urgentRequests.supervisor_status,
+      }).from(urgentRequests).where(eq(urgentRequests.id, id)).for("update");
+      if (!existing || !existing.is_payment_request) throw new Error("Payment request not found.");
+      requireDepartmentAccess(user, existing.department);
+      if (
+        user.roleKey !== "admin" &&
+        !["secretary", "supervisor", "manager"].includes(user.roleKey) &&
+        !isRequestOwner(user, existing)
+      ) {
+        throw new Error("You can only update the attachment of your own request.");
+      }
+      if (existing.supervisor_status !== "pending") {
+        throw new Error("This request has already been reviewed — its attachment can no longer be changed.");
+      }
+      await tx
+        .update(urgentRequests)
+        .set({ attachment_name: name, attachment_data: data, attachment_size: data.length })
+        .where(eq(urgentRequests.id, id));
+      return existing.department;
+    });
+    await publishRequestChanged({ type: "urgent", action: "updated", id, department });
+    return { attachment_name: name, attachment_size: data.length };
   });
 }
 
