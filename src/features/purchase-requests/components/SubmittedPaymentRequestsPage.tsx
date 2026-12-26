@@ -30,6 +30,8 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
   const { user } = useAuth();
   const hasPermission = (key: string) => user?.permissions.includes(key) ?? false;
   const canEdit = hasPermission("ap_officer_dashboard");
+  // AP Officer sees every request detail read-only (Received By aside).
+  const isApOfficer = user?.role?.toLowerCase().trim() === "ap_officer";
 
   const { requests, loading, reload } = useSubmittedPaymentRequests();
   const { startDate, endDate } = useDateRangeContext();
@@ -269,6 +271,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                             saving={saving}
                             submitting={submitting}
                             canEditReceivedBy={canEdit}
+                            detailsReadOnly={isApOfficer}
                             onClose={closeForm}
                             onSave={saveForm}
                             onSubmit={canEdit && row.source === "urgent" ? submitForm : undefined}

@@ -64,7 +64,9 @@ const PaymentRequestFormFields: React.FC<{
   submitting?: boolean;
   /** Whether the viewer is AP Officer (or admin) — the only one who may fill in "Received by", before or after submission. */
   canEditReceivedBy?: boolean;
-}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditReceivedBy = false }) => {
+  /** AP Officer view: every request detail is read-only (the server enforces it too); only Received By can be filled in. */
+  detailsReadOnly?: boolean;
+}> = ({ form, requestSerial, saving, onClose, onSave, onSubmit, submitting, canEditReceivedBy = false, detailsReadOnly = false }) => {
   const [fields, setFields] = useState<FormFields>({
     payee: form.payee || "",
     department: form.department || "",
@@ -79,7 +81,7 @@ const PaymentRequestFormFields: React.FC<{
 
   // A submitted form is read-only for everyone (AP Officer included); only
   // "Received by" stays editable, and only for AP Officer.
-  const readOnly = !!form.submitted;
+  const readOnly = !!form.submitted || detailsReadOnly;
 
   return (
     <div>
@@ -205,8 +207,7 @@ const PaymentRequestFormFields: React.FC<{
         {!form.submitted && onSubmit && (
           <button
             className="btn btn-success"
-            disabled={saving || submitting || !form.created_at}
-            title={!form.created_at ? "Save the form before submitting it" : undefined}
+            disabled={saving || submitting}
             onClick={() => {
               if (window.confirm("Submit this Payment Request Form? Once submitted, you will no longer be able to edit it.")) {
                 onSubmit();

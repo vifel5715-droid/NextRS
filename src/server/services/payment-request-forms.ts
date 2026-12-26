@@ -201,6 +201,11 @@ export async function savePaymentRequestForm(
   const { fields, totalAmountDue } = parseHeaderFields(value);
   // Only AP Officer may touch "Received by"; nobody else's save can set it.
   if (!canEditReceivedBy(user)) delete fields.received_by;
+  // AP Officer never edits the request details (payee, dates, note, total) — only Received By.
+  const detailsLocked = user.roleKey === "ap_officer";
+  if (detailsLocked && fields.received_by === undefined) {
+    throw new Error("AP Officer cannot edit the payment request details.");
+  }
   const now = new Date().toISOString();
   const db = getDb();
 
@@ -213,7 +218,7 @@ export async function savePaymentRequestForm(
     if (existing?.submitted && fields.received_by === undefined) {
       throw new Error("This Payment Request has already been submitted and can no longer be edited.");
     }
-    const values = existing?.submitted
+    const values = existing?.submitted || detailsLocked
       ? { received_by: fields.received_by, updated_at: now }
       : {
           ...fields,
