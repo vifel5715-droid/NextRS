@@ -4,7 +4,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { PaymentRequestForm, SubmittedPaymentRequest } from "@/types";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth";
-import { isRequestOwner, requireDepartmentAccess, requirePermission, requireRole } from "@/lib/permissions";
+import { requireDepartmentAccess, requirePermission, requireRole } from "@/lib/permissions";
 import {
   asRecord,
   assertId,
@@ -432,9 +432,9 @@ export async function submitUrgentPaymentRequestFormAction(requestId: number): P
 
 /**
  * Edit a payment request's details (payee, date needed, purpose, note and the
- * particulars) — only while the Manager has not reviewed it. Same people as
- * the attachment update: the requester, Secretary/Supervisor/Manager of the
- * department, admin. The item lines are replaced as a whole.
+ * particulars) — only while the Manager has not reviewed it. Anyone in the
+ * request's department with create_request (admin: any department).
+ * The item lines are replaced as a whole.
  */
 export async function updatePaymentRequestAction(requestId: number, value: unknown): Promise<ActionResult<void>> {
   return runAction(async () => {
@@ -462,14 +462,8 @@ export async function updatePaymentRequestAction(requestId: number, value: unkno
         supervisor_status: urgentRequests.supervisor_status,
       }).from(urgentRequests).where(eq(urgentRequests.id, requestId)).for("update");
       if (!existing || !existing.is_payment_request) throw new Error("Payment request not found.");
+      // Anyone in the request's department (create_request) may edit it before Manager review.
       requireDepartmentAccess(user, existing.department);
-      if (
-        user.roleKey !== "admin" &&
-        !["secretary", "supervisor", "manager"].includes(user.roleKey) &&
-        !isRequestOwner(user, existing)
-      ) {
-        throw new Error("You can only edit your own request.");
-      }
       if (existing.supervisor_status !== "pending") {
         throw new Error("This request has already been reviewed by the Manager and can no longer be edited.");
       }
@@ -504,8 +498,8 @@ export async function updatePaymentRequestAction(requestId: number, value: unkno
 /**
  * Add or replace the supporting PDF of a payment request — only while the
  * Manager has not approved it yet (a declined or approved request is locked,
- * so the document can't change after the sign-off). Allowed for the requester
- * and Secretary/Supervisor/Manager of the same department, and admin. The file
+ * so the document can't change after the sign-off). Allowed for anyone in the
+ * request's department with create_request, and admin. The file
  * is fully validated before the row is touched, so a failed upload keeps the
  * existing document.
  */
@@ -539,13 +533,6 @@ export async function replaceUrgentAttachmentAction(
       }).from(urgentRequests).where(eq(urgentRequests.id, id)).for("update");
       if (!existing || !existing.is_payment_request) throw new Error("Payment request not found.");
       requireDepartmentAccess(user, existing.department);
-      if (
-        user.roleKey !== "admin" &&
-        !["secretary", "supervisor", "manager"].includes(user.roleKey) &&
-        !isRequestOwner(user, existing)
-      ) {
-        throw new Error("You can only update the attachment of your own request.");
-      }
       if (existing.supervisor_status !== "pending") {
         throw new Error("This request has already been reviewed — its attachment can no longer be changed.");
       }

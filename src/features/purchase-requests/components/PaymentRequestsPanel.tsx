@@ -55,15 +55,12 @@ const PaymentRequestsPanel: React.FC<{
   onManagerReview?: (id: number, decision: "approved" | "rejected", rejectionComment?: string) => Promise<boolean>;
 }> = ({ view, onManagerReview }) => {
   const { user } = useAuth();
-  // Requester (and Secretary/Supervisor/Manager of the department, admin) may update the
-  // attachment until the Manager reviews the request. The server re-checks all of this.
+  // Anyone in the request's department (create_request) — and admin — may edit the details
+  // and attachment until the Manager reviews the request. The server re-checks all of this.
   const canEditDetails = (row: SubmittedPaymentRequest) => {
     if (!user || !user.permissions.includes("create_request") || row.supervisor_status !== "pending") return false;
-    const role = user.role.trim().toLowerCase();
-    if (role === "admin") return true;
-    if ((row.department ?? "").trim().toUpperCase() !== user.department.trim().toUpperCase()) return false;
-    if (["secretary", "supervisor", "manager"].includes(role)) return true;
-    return row.created_by_id === user.id || (row.requested_by ?? "").trim().toUpperCase() === user.name.trim().toUpperCase();
+    if (user.role.trim().toLowerCase() === "admin") return true;
+    return (row.department ?? "").trim().toUpperCase() === user.department.trim().toUpperCase();
   };
   const canReplaceAttachment = canEditDetails;
   const [declineTarget, setDeclineTarget] = useState<number | null>(null);
