@@ -185,7 +185,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
     paymentTotalCost,
     isSubmittingPayment,
     submitPaymentRequest,
-    urgentRequests,
+    urgentRequests: allUrgentRequests,
     loadingUrgentRequests,
     expandedUrgentIds,
     toggleUrgentRow,
@@ -206,7 +206,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
     reimbursementTotalCost,
     isSubmittingReimbursement,
     submitReimbursementRequest,
-    reimbursementRequests,
+    reimbursementRequests: allReimbursementRequests,
     loadingReimbursementRequests,
     expandedReimbursementIds,
     toggleReimbursementRow,
@@ -214,6 +214,23 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
     canApproveReimbursementAsSupervisor,
     reloadReimbursementRequests,
   } = useReimbursementRequests();
+  // Approval Requests lists only what is still waiting on an approval stage,
+  // like its Item/Service tabs; Pending Requests keeps listing everything.
+  // Payment Requests are urgent_requests rows (see submitPaymentRequest).
+  const urgentRequests = useMemo(
+    () =>
+      approvalView
+        ? allUrgentRequests.filter((r) => r.stockroom_status !== "approved" && r.stockroom_status !== "not_required")
+        : allUrgentRequests,
+    [allUrgentRequests, approvalView]
+  );
+  const reimbursementRequests = useMemo(
+    () =>
+      approvalView
+        ? allReimbursementRequests.filter((r) => r.ap_status !== "approved" && r.ap_status !== "closed")
+        : allReimbursementRequests,
+    [allReimbursementRequests, approvalView]
+  );
   // Item tab only — the Urgent Request workflow (Phase 1, see the Urgent
   // Request plan) is item-focused; Create Service is unaffected.
   const [requestUrgency, setRequestUrgency] = useState<"non_urgent" | "urgent" | "reimbursement">("non_urgent");
@@ -1724,7 +1741,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
               {approvalView ? "Service Requests" : "Pending Service Requests"}
               <span className="dash-tab-badge">{filteredServiceRequests.length}</span>
             </button>
-            {pendingView && (
+            {(pendingView || approvalView) && (
               <>
                 <button
                   className={`dash-tab ${showUrgentPending ? "active" : ""}`}
@@ -1733,7 +1750,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                     showPendingCategory("urgent");
                   }}
                 >
-                  Pending Urgent Requests
+                  {approvalView ? "Payment Requests" : "Pending Urgent Requests"}
                   <span className="dash-tab-badge">{urgentRequests.length}</span>
                 </button>
                 <button
@@ -1743,7 +1760,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                     showPendingCategory("reimbursement");
                   }}
                 >
-                  Pending Reimbursement Requests
+                  {approvalView ? "Reimbursement Requests" : "Pending Reimbursement Requests"}
                   <span className="dash-tab-badge">{reimbursementRequests.length}</span>
                 </button>
               </>
