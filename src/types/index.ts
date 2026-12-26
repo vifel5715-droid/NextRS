@@ -303,6 +303,10 @@ export interface SubmittedPaymentRequest {
   created_at: string;
   attachment_name?: string | null;
   attachment_size?: number | null;
+  /** Manager stage of a payment request ("pending" | "approved" | "rejected"). */
+  supervisor_status?: string | null;
+  /** Filled in by AP Officer once the payee has received the payment. */
+  received_by?: string | null;
   /** False while a Manager-approved payment request still waits for AP Officer to complete and submit its form. */
   submitted: boolean;
 }

@@ -29,6 +29,7 @@ import { deleteIssuanceAuditAction, resetRequestApprovalAction } from "@/feature
 import {
   createUrgentRequestAction,
   getSubmittedUrgentPaymentRequestsAction,
+  getPaymentRequestRowsAction,
   getUrgentPaymentRequestFormAction,
   reviewUrgentAsStockroomAction,
   saveUrgentPaymentRequestFormAction,
@@ -419,6 +420,7 @@ export const urgentRequestAPI = {
     call(saveUrgentPaymentRequestFormAction(requestId, data)),
   submitPaymentRequestForm: (requestId: number) => call(submitUrgentPaymentRequestFormAction(requestId)),
   getSubmittedPaymentRequestForms: () => call(getSubmittedUrgentPaymentRequestsAction()),
+  getPaymentRequestRows: () => call(getPaymentRequestRowsAction()),
 };
 
 export const reimbursementRequestAPI = {

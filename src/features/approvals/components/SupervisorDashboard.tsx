@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PaymentRequestsPanel from "@/features/purchase-requests/components/PaymentRequestsPanel";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import { urgentSecondTier } from "@/features/requests/utils/specialRequestStatus";
 import Layout from "@/components/layout/Layout";
@@ -266,6 +267,9 @@ const SupervisorDashboard: React.FC = () => {
     reloadReimbursementRequests,
   } = useReimbursementRequests();
   const [activeUrgentTab, setActiveUrgentTab] = React.useState(false);
+  // Payment requests render in the shared Payment Request table; the older
+  // row list keeps only the remaining (non-payment) urgent requests.
+  const otherUrgentRequests = urgentRequests.filter((r) => !r.is_payment_request);
   const [activeReimbursementTab, setActiveReimbursementTab] = React.useState(false);
   const [urgentDeclineTarget, setUrgentDeclineTarget] = React.useState<number | null>(null);
   const [reimbursementDeclineTarget, setReimbursementDeclineTarget] = React.useState<number | null>(null);
@@ -645,6 +649,9 @@ const SupervisorDashboard: React.FC = () => {
       )}
 
       {activeUrgentTab && (
+        <>
+        <PaymentRequestsPanel view="approval" onManagerReview={reviewUrgentRequestAsSupervisor} />
+        {otherUrgentRequests.length > 0 && (
         <div className={styles.requestListFrame}>
           <div className={styles.urgentListHeader}>
             <div></div>
@@ -656,8 +663,8 @@ const SupervisorDashboard: React.FC = () => {
           </div>
 
           <div>
-            <ListStatusMessage loading={loadingUrgentRequests} empty={urgentRequests.length === 0} loadingText="Loading payment requests..." emptyText="No payment requests." />
-            {urgentRequests.map((row) => {
+            <ListStatusMessage loading={loadingUrgentRequests} empty={otherUrgentRequests.length === 0} loadingText="Loading payment requests..." emptyText="No payment requests." />
+            {otherUrgentRequests.map((row) => {
               const expanded = expandedUrgentIds.has(row.id);
               return (
                 <div key={row.id} className={styles.requestCard}>
@@ -904,6 +911,8 @@ const SupervisorDashboard: React.FC = () => {
             })}
           </div>
         </div>
+        )}
+        </>
       )}
 
       <DeleteReasonModal

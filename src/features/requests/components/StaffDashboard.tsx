@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PaymentRequestsPanel from "@/features/purchase-requests/components/PaymentRequestsPanel";
 import UrgentAttachmentLink from "@/features/requests/components/UrgentAttachmentLink";
 import { useSearchParams } from "@/lib/next-router";
 import { sanitizeUserInput } from "@/lib/utils/sanitize";
@@ -234,6 +235,9 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
         : allReimbursementRequests,
     [allReimbursementRequests, approvalView]
   );
+  // Payment requests render in the shared Payment Request table; the older
+  // row list below it only keeps the remaining (non-payment) urgent requests.
+  const otherUrgentRequests = useMemo(() => urgentRequests.filter((r) => !r.is_payment_request), [urgentRequests]);
   // Item tab only — the Urgent Request workflow (Phase 1, see the Urgent
   // Request plan) is item-focused; Create Service is unaffected.
   const [requestUrgency, setRequestUrgency] = useState<"non_urgent" | "urgent" | "reimbursement">("non_urgent");
@@ -1903,6 +1907,12 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
           )}
         </div>
       ) : showUrgentPending ? (
+        <>
+        <PaymentRequestsPanel
+          view={approvalView ? "approval" : "pending"}
+          onManagerReview={isSupervisor ? reviewUrgentRequestAsSupervisor : undefined}
+        />
+        {otherUrgentRequests.length > 0 && (
         <div className={styles.requestListFrame}>
           <div className={styles.urgentListHeader}>
             <div></div>
@@ -1914,13 +1924,13 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
           </div>
           <div>
             {loadingUrgentRequests && <div className="p-3 text-muted">Loading urgent requests...</div>}
-            {!loadingUrgentRequests && urgentRequests.length === 0 && (
+            {!loadingUrgentRequests && otherUrgentRequests.length === 0 && (
               <div className="text-center py-5" style={{ color: "#9ca3af" }}>
                 <i className="bi bi-inbox" style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}></i>
                 No urgent requests found.
               </div>
             )}
-            {urgentRequests.map((row) => {
+            {otherUrgentRequests.map((row) => {
               const expanded = expandedUrgentIds.has(row.id);
               return (
                 <div key={row.id} className={styles.requestCard}>
@@ -2087,6 +2097,8 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
             })}
           </div>
         </div>
+        )}
+        </>
       ) : showReimbursementPending ? (
         <div className={styles.requestListFrame}>
           <div className={`${styles.urgentListHeader} ${styles.urgentListHeaderAmount}`}>

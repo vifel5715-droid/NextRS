@@ -268,9 +268,16 @@ export async function submitPaymentRequestForm(
   return { department: parent.department };
 }
 
+/**
+ * mode "ap" (AP Officer's Approval Payment Request page): submitted forms plus
+ * Manager-approved payment requests awaiting AP. mode "all" (Staff/Manager
+ * Approval, Pending and Completed pages): every payment request at any stage
+ * — callers split them by status.
+ */
 export async function listSubmittedPaymentRequests(
   source: FormSource,
-  user: AuthorizedUser
+  user: AuthorizedUser,
+  mode: "ap" | "all" = "ap"
 ): Promise<SubmittedPaymentRequest[]> {
   const db = getDb();
   const rows =
@@ -291,14 +298,18 @@ export async function listSubmittedPaymentRequests(
             submitted: sql<boolean>`coalesce(${paymentRequestForms.submitted}, false)`,
             attachment_name: urgentRequests.attachment_name,
             attachment_size: urgentRequests.attachment_size,
+            supervisor_status: urgentRequests.supervisor_status,
+            received_by: paymentRequestForms.received_by,
           })
           .from(urgentRequests)
           .leftJoin(paymentRequestForms, eq(paymentRequestForms.urgent_request_id, urgentRequests.id))
           .where(
-            or(
-              eq(paymentRequestForms.submitted, true),
-              and(eq(urgentRequests.is_payment_request, true), eq(urgentRequests.supervisor_status, "approved"))
-            )
+            mode === "all"
+              ? eq(urgentRequests.is_payment_request, true)
+              : or(
+                  eq(paymentRequestForms.submitted, true),
+                  and(eq(urgentRequests.is_payment_request, true), eq(urgentRequests.supervisor_status, "approved"))
+                )
           )
           .orderBy(desc(sql`coalesce(${paymentRequestForms.submitted_at}, ${urgentRequests.created_at})`))
       : await db
@@ -315,6 +326,8 @@ export async function listSubmittedPaymentRequests(
             submitted: sql<boolean>`${itemPaymentRequestForms.submitted}`,
             attachment_name: sql<string | null>`null`,
             attachment_size: sql<number | null>`null`,
+            supervisor_status: sql<string | null>`null`,
+            received_by: itemPaymentRequestForms.received_by,
           })
           .from(itemPaymentRequestForms)
           .innerJoin(itemRequests, eq(itemRequests.id, itemPaymentRequestForms.item_request_id))
@@ -364,5 +377,7 @@ export async function listSubmittedPaymentRequests(
     submitted: row.submitted,
     attachment_name: row.attachment_name,
     attachment_size: row.attachment_size,
+    supervisor_status: row.supervisor_status,
+    received_by: row.received_by,
   }));
 }

@@ -14,3 +14,12 @@ UPDATE reimbursement_requests
 SET purchaser_status = 'approved',
     purchaser_approved_at = COALESCE(purchaser_approved_at, supervisor_approved_at)
 WHERE supervisor_status = 'approved' AND purchaser_status = 'pending';
+
+ALTER TABLE payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT;
+ALTER TABLE item_payment_request_forms ADD COLUMN IF NOT EXISTS received_by TEXT;
+
+UPDATE urgent_requests SET date_needed = '2026-12-30' WHERE serial = 'PAR-2026-000004';
+
+ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_name TEXT;
+ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_data BYTEA;
+ALTER TABLE urgent_requests ADD COLUMN IF NOT EXISTS attachment_size INTEGER;

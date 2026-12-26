@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import PaymentRequestsPanel from "@/features/purchase-requests/components/PaymentRequestsPanel";
 import { useCompleteRequestsManagement } from "@/features/reports/hooks/useCompleteRequestsManagement";
 import { useMachineCodeOptions } from "@/features/item-master/hooks/useMachineCodeOptions";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -80,7 +81,8 @@ const CompleteRequestsPage: React.FC = () => {
     [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const visibleItemRequests = byMostRecent(filteredItemRequests);
   const visibleServiceRequests = byMostRecent(filteredServiceRequests);
-  const visibleUrgentRequests = byMostRecent(filteredUrgentRequests);
+  // Payment requests show in the shared Payment Request table (urgent tab); the older list keeps the rest.
+  const visibleUrgentRequests = byMostRecent(filteredUrgentRequests.filter((r) => !r.is_payment_request));
   const visibleReimbursementRequests = byMostRecent(filteredReimbursementRequests);
 
   const { startDate, endDate } = useDateRangeContext();
@@ -1130,11 +1132,14 @@ const CompleteRequestsPage: React.FC = () => {
         )}
       </div>
 
+      {activeTab === "urgent" && <PaymentRequestsPanel view="completed" />}
+
       {loading ? (
         <div className="text-center py-5" style={{ color: "#9ca3af" }}>
           <p className="mb-0">Loading...</p>
         </div>
       ) : isEmpty ? (
+        activeTab === "urgent" ? null :
         <div className="text-center py-5" style={{ color: "#9ca3af" }}>
           <i className="bi bi-check2-circle" style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}></i>
           {emptyMessages[activeTab]}

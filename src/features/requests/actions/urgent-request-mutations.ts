@@ -428,6 +428,15 @@ export async function submitUrgentPaymentRequestFormAction(requestId: number): P
   });
 }
 
+/** Every payment request the user may see, at any stage — Staff/Manager Approval, Pending and Completed pages. */
+export async function getPaymentRequestRowsAction(): Promise<ActionResult<SubmittedPaymentRequest[]>> {
+  return runAction(async () => {
+    const user = await requireUser();
+    requirePermission(user, FORM_VIEW_PERMISSIONS);
+    return listSubmittedPaymentRequests("urgent", user, "all");
+  });
+}
+
 export async function getSubmittedUrgentPaymentRequestsAction(): Promise<ActionResult<SubmittedPaymentRequest[]>> {
   return runAction(async () => {
     const user = await requireUser();
