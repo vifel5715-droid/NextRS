@@ -310,7 +310,7 @@ const SubmittedPaymentRequestsPage: React.FC = () => {
                     <tr style={{ borderBottom: "1px solid #ddd6fe", background: "#fff" }}>
                       <td colSpan={9} style={{ padding: "16px 24px" }}>
                         {row.source === "urgent" && (
-                          <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} />
+                          <UrgentAttachmentLink requestId={row.request_id} attachmentName={row.attachment_name} attachmentSize={row.attachment_size} printButton />
                         )}
                         {loadingForm || !form ? (
                           <div className="p-3 text-muted">Loading...</div>

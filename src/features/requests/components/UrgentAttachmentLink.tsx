@@ -3,6 +3,7 @@ import { urgentRequestAPI } from "@/lib/api";
 import { formatBytes } from "@/lib/utils/formatBytes";
 import { getErrorMessage } from "@/lib/utils/errorMessage";
 import { openAttachment } from "@/lib/utils/openAttachment";
+import { printAttachment } from "@/lib/utils/printAttachment";
 
 interface UrgentAttachmentLinkProps {
   readonly requestId: number;
@@ -11,14 +12,17 @@ interface UrgentAttachmentLinkProps {
   /** Offer "Update/Add Attachment" (requester, while the Manager has not reviewed the request). The server re-checks. */
   readonly canReplace?: boolean;
   readonly onReplaced?: () => void;
+  /** AP Officer view: the attachment is a "Print" button instead of a link. */
+  readonly printButton?: boolean;
 }
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
 /** View/download link for a payment request's supporting PDF, with an optional replace button. */
-export default function UrgentAttachmentLink({ requestId, attachmentName, attachmentSize, canReplace = false, onReplaced }: UrgentAttachmentLinkProps) {
+export default function UrgentAttachmentLink({ requestId, attachmentName, attachmentSize, canReplace = false, onReplaced, printButton = false }: UrgentAttachmentLinkProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   if (!attachmentName && !canReplace) return null;
 
@@ -49,7 +53,31 @@ export default function UrgentAttachmentLink({ requestId, attachmentName, attach
   return (
     <div className="mb-2 small d-flex flex-wrap align-items-center gap-2">
       <span className="text-muted">Attachment: </span>
-      {attachmentName ? (
+      {attachmentName && printButton ? (
+        <>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            disabled={printing}
+            title={`Print ${attachmentName}`}
+            onClick={async () => {
+              setPrinting(true);
+              try {
+                await printAttachment(urgentRequestAPI.attachmentUrl(requestId));
+              } catch (error: unknown) {
+                alert("Failed to print the attachment: " + getErrorMessage(error));
+              } finally {
+                setPrinting(false);
+              }
+            }}
+          >
+            <i className="bi bi-printer me-1"></i>
+            {printing ? "Preparing…" : "Print Attachment"}
+          </button>
+          <span className="text-muted">{attachmentName}</span>
+          {typeof attachmentSize === "number" && <span className="text-muted">({formatBytes(attachmentSize)})</span>}
+        </>
+      ) : attachmentName ? (
         <>
           <a
             href={urgentRequestAPI.attachmentUrl(requestId)}
