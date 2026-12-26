@@ -93,7 +93,12 @@ const PaymentRequestsPanel: React.FC<{
     )
   );
 
-  const viewRows = useMemo(() => rows.filter((row) => paymentRequestStage(row) === view), [rows, view]);
+  // Cancelled requests also stay on the Approval view so the requester, Staff, Supervisor and
+  // Manager see the cancellation and its reason where they track their requests.
+  const viewRows = useMemo(
+    () => rows.filter((row) => paymentRequestStage(row) === view || (view === "approval" && row.payment_status === "cancelled")),
+    [rows, view]
+  );
   const inRange = useMemo(
     () => filterByDateRange(viewRows, startDate, endDate, "created_at"),
     [viewRows, startDate, endDate]

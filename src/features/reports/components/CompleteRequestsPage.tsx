@@ -86,7 +86,7 @@ const CompleteRequestsPage: React.FC = () => {
   const visibleReimbursementRequests = byMostRecent(filteredReimbursementRequests);
 
   const { startDate, endDate } = useDateRangeContext();
-  const TAB_LABELS = { item: "Item", service: "Service", urgent: "Urgent", reimbursement: "Reimbursement" } as const;
+  const TAB_LABELS = { item: "Item", service: "Service", urgent: "Payment", reimbursement: "Reimbursement" } as const;
   const activeFilteredRows: { id: number }[] =
     activeTab === "item" ? filteredItemRequests :
     activeTab === "service" ? filteredServiceRequests :
@@ -1098,7 +1098,7 @@ const CompleteRequestsPage: React.FC = () => {
             <span className="dash-tab-badge">{visibleServiceRequests.length}</span>
           </button>
           <button className={`dash-tab ${activeTab === "urgent" ? "active" : ""}`} onClick={() => setActiveTab("urgent")}>
-            Urgent Requests
+            Payment Requests
             <span className="dash-tab-badge">{visibleUrgentRequests.length}</span>
           </button>
           <button className={`dash-tab ${activeTab === "reimbursement" ? "active" : ""}`} onClick={() => setActiveTab("reimbursement")}>

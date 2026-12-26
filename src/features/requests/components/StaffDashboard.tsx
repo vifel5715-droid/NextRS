@@ -1834,7 +1834,7 @@ const StaffDashboard: React.FC<StaffDashboardProps> = ({ approvalView = false, p
                     showPendingCategory("urgent");
                   }}
                 >
-                  {approvalView ? "Payment Requests" : "Pending Urgent Requests"}
+                  {approvalView ? "Payment Requests" : "Pending Payment Requests"}
                   <span className="dash-tab-badge">{urgentRequests.length}</span>
                 </button>
                 <button
