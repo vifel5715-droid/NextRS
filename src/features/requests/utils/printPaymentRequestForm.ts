@@ -1,7 +1,7 @@
 import logo from '@/assets/svg.svg';
 import { escapeHTML } from '@/lib/utils/escapeHTML';
 import type { PaymentRequestFormLike } from '@/features/requests/components/PaymentRequestFormFields';
-import { getPhtParts } from "@/lib/utils/timezone";
+import { formatPhtDate, getPhtParts } from "@/lib/utils/timezone";
 
 export const printPaymentRequestForm = (form: PaymentRequestFormLike, requestSerial: string): void => {
   const printWindow = window.open('', '_blank');
@@ -227,6 +227,10 @@ export const printPaymentRequestForm = (form: PaymentRequestFormLike, requestSer
             <td colspan="4">Rev. 00 6/25/25</td>
           </tr>
         </table>
+        <footer style="margin-top: 24px; font-size: 10px; color: #555;">
+            <div>Printed on: ${formatPhtDate(new Date().toISOString())}</div>
+            <div style="margin-top: 4px;">This is a computer-generated document and does not require a signature.</div>
+        </footer>
       </body>
     </html>
   `;

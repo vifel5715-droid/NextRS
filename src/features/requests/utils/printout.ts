@@ -272,6 +272,10 @@ export const printoutslip = (
             </div>
           </div>
         </div>
+        <footer style="margin-top: 24px; font-size: 10px; color: #555;">
+          <div>Printed on: ${formatPhtDate(new Date().toISOString())}</div>
+          <div style="margin-top: 4px;">This is a computer-generated document and does not require a signature.</div>
+        </footer>
       </body>
     </html>
   `;
