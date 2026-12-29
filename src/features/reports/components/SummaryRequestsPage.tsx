@@ -613,7 +613,7 @@ const SummaryRequestsPage: React.FC = () => {
             All Requests
             <span className="dash-tab-badge">{searchedRows.length}</span>
           </button>
-          {(Object.keys(kindLabels) as RequestKind[]).map((kind) => (
+          {(["item", "service"] as RequestKind[]).map((kind) => (
             <button
               key={kind}
               className={`dash-tab ${kindFilter === kind ? "active" : ""}`}

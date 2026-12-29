@@ -1082,7 +1082,7 @@ const CompleteRequestsPage: React.FC = () => {
         <div className="flex justify-between items-center gap-4">
           <div>
             <h1 className="page-title">Complete Requests</h1>
-            <p className="page-subtitle">Fully served item requests, finished service requests, delivered urgent requests and closed reimbursement requests</p>
+            <p className="page-subtitle">Fully served item requests and finished service requests</p>
           </div>
         </div>
       </div>
@@ -1096,14 +1096,6 @@ const CompleteRequestsPage: React.FC = () => {
           <button className={`dash-tab ${activeTab === "service" ? "active" : ""}`} onClick={() => setActiveTab("service")}>
             Service Requests
             <span className="dash-tab-badge">{visibleServiceRequests.length}</span>
-          </button>
-          <button className={`dash-tab ${activeTab === "urgent" ? "active" : ""}`} onClick={() => setActiveTab("urgent")}>
-            Payment Requests
-            <span className="dash-tab-badge">{visibleUrgentRequests.length}</span>
-          </button>
-          <button className={`dash-tab ${activeTab === "reimbursement" ? "active" : ""}`} onClick={() => setActiveTab("reimbursement")}>
-            Reimbursement Requests
-            <span className="dash-tab-badge">{visibleReimbursementRequests.length}</span>
           </button>
         </div>
       </div>
